@@ -1,5 +1,8 @@
-# The privacy policy used to have its own page; the site root is now the
-# policy. Kept as a permanent redirect for old links and for the App Store
-# listing, which points at privacy-policy.html.
-/privacy-policy.html  /  301
-/privacy-policy       /  301
+# The privacy policy used to be the site root. It now lives at /privacy, and
+# the App Store listing, the in-app link and old bookmarks all used
+# privacy-policy.html, so keep permanent redirects for those URLs.
+/privacy-policy.html  /privacy  301
+/privacy-policy       /privacy  301
+
+# The product page used to be reached at /store during drafting.
+/store                /        301

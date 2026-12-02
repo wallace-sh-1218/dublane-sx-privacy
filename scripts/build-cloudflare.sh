@@ -57,8 +57,12 @@ rm -rf "$DIST"
 mkdir -p "$DIST"
 
 # Only published files: no scripts/, no deploy/, no git data.
-cp "$ROOT/index.html" "$ROOT/privacy-policy.html" "$DIST/"
+#
+# Every page at the repository root is published: Cloudflare Pages serves
+# /privacy from privacy.html, so the extensionless URLs need no rewrite rules.
+cp "$ROOT"/*.html "$DIST/"
 cp -R "$ROOT/help" "$DIST/help"
+cp -R "$ROOT/assets" "$DIST/assets"
 cp "$ROOT/deploy/_headers" "$ROOT/deploy/_redirects" "$DIST/"
 
 # Absolute URLs follow the deployment origin. Written with a temporary file so
@@ -108,7 +112,9 @@ for dirpath, _, files in os.walk(root):
                 full = os.path.normpath(os.path.join(dirpath, target))
             if os.path.isdir(full):
                 full = os.path.join(full, "index.html")
-            if not os.path.exists(full):
+            # Cloudflare Pages serves /privacy from privacy.html, so a link
+            # without an extension is valid when the .html file exists.
+            if not os.path.exists(full) and not os.path.exists(full + ".html"):
                 bad.append("%s -> %s" % (os.path.relpath(path, root), attr))
 
 if bad:

@@ -36,7 +36,7 @@ export const DEFAULT_PRODUCT_PACK30 = 'PROD_3opgGqwzuN8wUZNAhnACzJ';
 export const DEFAULT_PRODUCT_UNLIMITED = 'PROD_0tVSrYNIccUjcDvspuWl35';
 export const DEFAULT_STORE_ID = 'STO_16sEJCUuzaGeRJGi6yEi3D';
 export const API_BASE = 'https://api.waffo.ai';
-export const SUCCESS_URL = 'https://dublane.pages.dev/help/';
+export const SUCCESS_URL = 'https://dublane.pages.dev/thanks';
 
 export class HttpError extends Error {
   readonly status: number;
