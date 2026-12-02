@@ -133,5 +133,28 @@ else
   echo "python3 not found; skipped the local link check"
 fi
 
+# Crawler hints. Generated rather than committed so they always carry the
+# origin this build is deployed to (pages.dev today, a custom domain later).
+cat > "$DIST/robots.txt" <<EOF
+User-agent: *
+Allow: /
+Disallow: /thanks
+Disallow: /api/
+
+Sitemap: https://${ORIGIN}/sitemap.xml
+EOF
+
+cat > "$DIST/sitemap.xml" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://${ORIGIN}/</loc><priority>1.0</priority></url>
+  <url><loc>https://${ORIGIN}/help/</loc><priority>0.7</priority></url>
+  <url><loc>https://${ORIGIN}/privacy</loc><priority>0.4</priority></url>
+  <url><loc>https://${ORIGIN}/terms</loc><priority>0.4</priority></url>
+  <url><loc>https://${ORIGIN}/refund</loc><priority>0.4</priority></url>
+  <url><loc>https://${ORIGIN}/aup</loc><priority>0.4</priority></url>
+</urlset>
+EOF
+
 echo "rewrote $rewritten files for https://$ORIGIN"
 echo "output: $DIST"

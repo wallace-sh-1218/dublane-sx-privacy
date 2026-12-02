@@ -13,11 +13,13 @@ terms.html            terms of service (EN / 中文)
 refund.html           refund policy (EN / 中文)
 aup.html              acceptable use policy (EN / 中文)
 thanks.html           post-checkout page (Waffo SUCCESS_URL)
+404.html              not-found page, served with a 404 status by Cloudflare
 privacy-policy.html   legacy stub, kept for old links
 assets/site.css       shared styles for every page above
 help/                 user guide (zh at /help/, en at /help/en/)
 deploy/_headers       security and cache headers
 deploy/_redirects     legacy redirects
+deploy/.well-known/   domain-verification files, published when present
 functions/api/waffo/  payment bridge (checkout, webhook, status, products)
 scripts/build-cloudflare.sh  local build + link check
 ```
@@ -40,6 +42,8 @@ python3 -m http.server -d dist 8899  # preview at http://127.0.0.1:8899/
 
 `SITE_ORIGIN` overrides the origin used in absolute links; it defaults to
 `dublane.pages.dev`, or to the current Pages deployment when run on Cloudflare.
+`robots.txt` and `sitemap.xml` are generated from that origin, so they follow a
+custom domain without edits.
 
 ## Editing rules
 
