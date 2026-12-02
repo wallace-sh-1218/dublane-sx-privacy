@@ -63,6 +63,12 @@ mkdir -p "$DIST"
 cp "$ROOT"/*.html "$DIST/"
 cp -R "$ROOT/help" "$DIST/help"
 cp -R "$ROOT/assets" "$DIST/assets"
+
+# Domain verification files (Waffo, Apple, search consoles) live under
+# deploy/.well-known/ and are published as-is when present.
+if [ -d "$ROOT/deploy/.well-known" ]; then
+  cp -R "$ROOT/deploy/.well-known" "$DIST/.well-known"
+fi
 cp "$ROOT/deploy/_headers" "$ROOT/deploy/_redirects" "$DIST/"
 
 # Absolute URLs follow the deployment origin. Written with a temporary file so
