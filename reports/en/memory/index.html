@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory strategy · Dublane</title>
+<meta name="description" content="Dublane&#x27;s macOS memory strategy: RSS / footprint / wired, with measured TTS, translation and ASR numbers.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/memory/">
+<link rel="icon" href="../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/memory/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/memory/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/memory/">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../">Home</a>
+      <a href="../../../pricing.html">Pricing</a>
+      <a href="../../../help/">User guide</a>
+      <a href="../../../#support">Support</a>
+      <a href="../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../memory/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">Home</a><span class="sep">/</span><a href="../">Reports</a><span class="sep">/</span><span aria-current="page">Memory strategy</span></nav>
+
+  <section class="hero report-hero">
+    <h1>Memory strategy</h1>
+    <p class="lede">On an 8 GB or 16 GB Mac, the number that decides whether the machine survives is not RSS — it is system wired memory. This section collects three measured articles: define the metric, retire services that should not be resident, then tune model parameters.</p>
+    <ul class="tags"><li class="tag tag--accent">3 articles</li><li class="tag">Apple M3 · 16 GB</li><li class="tag">Dublane · Xiang Dong</li></ul>
+  </section>
+
+  <section class="block">
+    <div class="grid"><a class="card zone-card" href="tts-memory/"><img class="cover" src="../../media/memory/en/cover-01-tts.png" alt="" loading="lazy"><h3><span class="count">01</span> A single AI dubbing run used 5 GB of memory</h3><p>RSS vs footprint vs wired, an 896 MiB KV cache, context convergence and mutual exclusion; wired drops from 5316 MB to 1963 MB.</p><div class="more">Read</div></a><a class="card zone-card" href="translate-model/"><img class="cover" src="../../media/memory/en/cover-02-translate.png" alt="" loading="lazy"><h3><span class="count">02</span> A 2.4 GB translation model: only 240 MB is actually tunable</h3><p>The split between weights, context and compute buffers; where KV q8 stops being free and 4-bit starts breaking translations.</p><div class="more">Read</div></a><a class="card zone-card" href="asr-memory/"><img class="cover" src="../../media/memory/en/cover-03-asr.png" alt="" loading="lazy"><h3><span class="count">03</span> A 1.4 GB ASR model that uses 2.1 GB of memory</h3><p>Five whisper models × four decoding settings; large-v3-turbo wins memory, speed and accuracy at the same time.</p><div class="more">Read</div></a></div>
+  </section>
+
+  <section class="block">
+    <div class="callout">Three articles; read them in order ① → ② → ③. The originals were published on WeChat by Dublane · Xiang Dong; the full text and charts are kept here.</div>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../">Home</a>
+      <a href="../../../pricing.html">Pricing</a>
+      <a href="../../../privacy.html">Privacy</a>
+      <a href="../../../terms.html">Terms</a>
+      <a href="../../../refund.html">Refunds</a>
+      <a href="../../../aup.html">Acceptable use</a>
+      <a href="../../../help/">User guide</a>
+      <a href="../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>audio.cpp IndexTTS-2.5 Q8 · M3 Metal · Dublane</title>
+<meta name="description" content="IndexTTS-2.5 Q8 on audio.cpp / Metal: memory, RTF, voice quality and a PyTorch comparison.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/tts/audiocpp/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/tts/audiocpp/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/tts/audiocpp/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/tts/audiocpp/">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../../tts/audiocpp/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><a href="../">TTS</a><span class="sep">/</span><span aria-current="page">audio.cpp Q8</span></nav>
+
+  <section class="hero report-hero">
+    <h1>audio.cpp · IndexTTS-2.5 Q8 · Apple M3 Metal</h1>
+    <p class="lede">Pure C++ / ggml inference with a 3.26 GiB Q8 model. Same reference, text, emotion parameters and seed=42 as the PyTorch B group.</p>
+    <ul class="tags"><li class="tag tag--accent">audio.cpp 0.9.7</li><li class="tag">GGUF · Q8_0 · 3.26 GiB</li><li class="tag">Metal</li><li class="tag">M3 · 16 GB</li></ul>
+  </section>
+
+  <section class="block">
+    <p><b>Model:</b> <code>index-tts2_5-q8_0.gguf</code> (3.26 GiB). Reference: <code>assets/ref/ref11_0s_9.5s.wav</code>. Same text, emotion parameters and seed=42 as the PyTorch B group.</p>
+    <div class="callout callout--ok"><b>Verdict: it runs.</b> Peak physical footprint <b>4074 MB</b>; swap never grew (the 1612 MB is pre-existing system usage). Cold-start RTF <b>2.11–3.34</b> including model load; steady-state RTF <b>2.47</b> (0.40× realtime) for three requests in one process, so most of the cost is generation, not loading. Metal's recommended working-set limit is 12.7 GB.</div>
+    <div class="callout">Playback is loudness-normalised (-18 LUFS / TP -1.5 dB). RTF is cold start (new process per case, including model load); a resident server is faster. Raw output lives in <code>outputs/audiocpp/*.wav</code>.</div>
+
+    <h2>Listen</h2>
+    
+<div class="audio-card">
+  <div class="audio-head"><b>Baseline: no emotion control</b><span class="audio-id">13_baseline_emo_text</span></div>
+  <div class="audio-sub">no emotion_vector / emotion_text / audio</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/13_baseline_emo_text.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.893 · CER 0.0 · Wall time 18.8s · RTF 2.71 · peak memory 3882 MB · 6.94s · F0 87.6Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: angry 1.0</b><span class="audio-id">02_vector_angry</span></div>
+  <div class="audio-sub">emotion_vector=0,1,0,0,0,0,0,0</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/02_vector_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.645 · CER 0.0 · Wall time 17.1s · RTF 2.75 · peak memory 3867 MB · 6.22s · F0 238.2Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: sad 1.0</b><span class="audio-id">03_vector_sad</span></div>
+  <div class="audio-sub">emotion_vector=0,0,1,0,0,0,0,0</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/03_vector_sad.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.667 · CER 0.0 · Wall time 19.3s · RTF 2.54 · peak memory 3892 MB · 7.58s · F0 180.0Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: happy 1.0</b><span class="audio-id">04_vector_happy</span></div>
+  <div class="audio-sub">emotion_vector=1,0,0,0,0,0,0,0</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/04_vector_happy.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.674 · CER 0.0 · Wall time 15.4s · RTF 3.08 · peak memory 3848 MB · 4.99s · F0 253.2Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Angry at 0.5 strength</b><span class="audio-id">06_vector_angry_a05</span></div>
+  <div class="audio-sub">emotion_alpha=0.5</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/06_vector_angry_a05.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.722 · CER 0.0 · Wall time 18.9s · RTF 2.69 · peak memory 3884 MB · 7.02s · F0 146.9Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Text emotion: fear</b><span class="audio-id">07_emo_text_fear</span></div>
+  <div class="audio-sub">--emotion + emotion_alpha=0.6</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/07_emo_text_fear.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.808 · CER 0.0 · Wall time 21.4s · RTF 3.34 · peak memory 4074 MB · 6.42s · F0 96.4Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion reference audio: angry</b><span class="audio-id">09_emo_audio_angry</span></div>
+  <div class="audio-sub">--audio = output of case 02</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/09_emo_audio_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.611 · CER 0.0 · Wall time 15.5s · RTF 3.09 · peak memory 3834 MB · 5.03s · F0 202.1Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>duration_scale 0.8 (faster)</b><span class="audio-id">10_speed_fast_08</span></div>
+  <div class="audio-sub">duration_scale=0.8</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/10_speed_fast_08.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.772 · CER 0.0 · Wall time 28.6s · RTF 2.58 · peak memory 4036 MB · 11.08s · F0 95.9Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>duration_scale 1.2 (slower)</b><span class="audio-id">11_speed_slow_12</span></div>
+  <div class="audio-sub">duration_scale=1.2</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/11_speed_slow_12.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.918 · CER 0.0 · Wall time 35.0s · RTF 2.11 · peak memory 4034 MB · 16.63s · F0 92.0Hz</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Long line, neutral</b><span class="audio-id">12_long_dub_neutral</span></div>
+  <div class="audio-sub">no emotion control</div>
+  <audio controls preload="none" src="../../../media/tts/audiocpp/normalized/12_long_dub_neutral.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.884 · CER 0.037 · Wall time 31.6s · RTF 2.28 · peak memory 4035 MB · 13.85s · F0 97.5Hz</div>
+</div>
+
+    <h2>Comparison with PyTorch group B (similarity / F0 Hz / RTF)</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Case</th><th>PyTorch · B</th><th>audio.cpp Q8 · B</th><th>Similarity change</th></tr>
+      <tr><td>Baseline: no emotion control</td><td class="num">0.852 / 90.5 / 21.89</td><td class="num">0.893 / 87.6 / 2.71</td><td class="num">0.852 → 0.893</td></tr><tr><td>Emotion vector: angry 1.0</td><td class="num">0.649 / 246.7 / 14.2</td><td class="num">0.645 / 238.2 / 2.75</td><td class="num">0.649 → 0.645</td></tr><tr><td>Emotion vector: sad 1.0</td><td class="num">0.626 / 201.2 / 9.3</td><td class="num">0.667 / 180.0 / 2.54</td><td class="num">0.626 → 0.667</td></tr><tr><td>Emotion vector: happy 1.0</td><td class="num">0.703 / 256.6 / 11.2</td><td class="num">0.674 / 253.2 / 3.08</td><td class="num">0.703 → 0.674</td></tr><tr><td>Angry at 0.5 strength</td><td class="num">0.66 / 171.8 / 10.41</td><td class="num">0.722 / 146.9 / 2.69</td><td class="num">0.66 → 0.722</td></tr><tr><td>Text emotion: fear</td><td class="num">0.821 / 101.0 / 13.18</td><td class="num">0.808 / 96.4 / 3.34</td><td class="num">0.821 → 0.808</td></tr><tr><td>Emotion reference audio: angry</td><td class="num">0.6 / 215.4 / 19.44</td><td class="num">0.611 / 202.1 / 3.09</td><td class="num">0.6 → 0.611</td></tr><tr><td>duration_scale 0.8 (faster)</td><td class="num">0.838 / 93.6 / 14.31</td><td class="num">0.772 / 95.9 / 2.58</td><td class="num">0.838 → 0.772</td></tr><tr><td>duration_scale 1.2 (slower)</td><td class="num">0.907 / 93.6 / 7.29</td><td class="num">0.918 / 92.0 / 2.11</td><td class="num">0.907 → 0.918</td></tr><tr><td>Long line, neutral</td><td class="num">0.898 / 93.4 / 12.02</td><td class="num">0.884 / 97.5 / 2.28</td><td class="num">0.898 → 0.884</td></tr>
+    </table></div>
+    <p class="hint">no emotion control</p>
+
+    <h2>Time and memory per case</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Case</th><th>Audio</th><th>Wall time</th><th>RTF</th><th>Peak memory</th><th>swap</th></tr>
+      <tr><td>Baseline: no emotion control</td><td class="num">6.94 s</td><td class="num">18.8 s</td><td class="num">2.71</td><td class="num">3882.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>Emotion vector: angry 1.0</td><td class="num">6.22 s</td><td class="num">17.1 s</td><td class="num">2.75</td><td class="num">3867.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>Emotion vector: sad 1.0</td><td class="num">7.58 s</td><td class="num">19.3 s</td><td class="num">2.54</td><td class="num">3892.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>Emotion vector: happy 1.0</td><td class="num">4.99 s</td><td class="num">15.4 s</td><td class="num">3.08</td><td class="num">3848.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>Angry at 0.5 strength</td><td class="num">7.02 s</td><td class="num">18.9 s</td><td class="num">2.69</td><td class="num">3884.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>Text emotion: fear</td><td class="num">6.42 s</td><td class="num">21.4 s</td><td class="num">3.34</td><td class="num">4074.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>Emotion reference audio: angry</td><td class="num">5.03 s</td><td class="num">15.5 s</td><td class="num">3.09</td><td class="num">3834.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>duration_scale 0.8 (faster)</td><td class="num">11.08 s</td><td class="num">28.6 s</td><td class="num">2.58</td><td class="num">4036.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>duration_scale 1.2 (slower)</td><td class="num">16.63 s</td><td class="num">35.0 s</td><td class="num">2.11</td><td class="num">4034.0 MB</td><td class="num">1612 → 1612 MB</td></tr><tr><td>Long line, neutral</td><td class="num">13.85 s</td><td class="num">31.6 s</td><td class="num">2.28</td><td class="num">4035.0 MB</td><td class="num">1612 → 1612 MB</td></tr>
+      <tr><th>Total</th><th>—</th><th class="num">221.6 s</th><th>—</th><th>—</th><th>—</th></tr>
+    </table></div>
+    <p class="hint">Wall time is cold start (new process per case, including model load and first-time Metal kernel compilation); 10 cases total 221.6 s. Steady-state RTF in one process is 2.47, about 17.2 s for 6.94 s of audio.</p>
+
+    <nav class="series-nav"><a href="../indextts/"><span class="label">← Previous</span>IndexTTS-2.5 PyTorch report</a><span></span></nav>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

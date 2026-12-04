@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A 2.4 GB translation model with only 240 MB to gain · Dublane</title>
+<meta name="description" content="A 2.4 GB translation model with only 240 MB to gain. Part 2 of Dublane&#x27;s memory-strategy series, measured on a 16 GB M3.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/memory/translate-model/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/memory/translate-model/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/memory/translate-model/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/memory/translate-model/">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../../memory/translate-model/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><a href="../">Memory strategy</a><span class="sep">/</span><span aria-current="page">A 2.4 GB translation model with only 240 MB to gain</span></nav>
+
+  <div class="callout"><a href="../../../memory/translate-model/">Read the original Chinese edition →</a></div>
+  <article class="sheet article">
+<h1>A 2.4 GB translation model with only 240 MB to gain</h1>
+<div class="series"><span>Memory strategy 2 / 3 · ① TTS memory · ② Translation model memory · ③ ASR model selection</span></div>
+<div class="lead"><p>Test machine: 16 GB M3 / macOS 26.3.1 / llama.cpp (Metal backend) / translategemma-4b-it-Q4_K_M</p><p>Author: Dublane · Xiang Dong</p></div>
+<h2>The short version</h2>
+<ol><li>Of the 2.8 GB that stays resident, <strong>2.37 GB is model weights</strong>; context is 334 MiB and compute buffers 96 MiB. Only <strong>15%</strong> is adjustable by design.</li><li>Shrinking context from 8192 to 2048 and quantizing the KV cache to <code>q8_0</code>: device memory <strong>2798 → 2560 MiB (−238, −8.5%)</strong>, and all <strong>9/9</strong> fixed inputs produce byte-identical output.</li><li>Going further costs quality: KV <code>q4_0</code> rewrites 5 segments (including one mistranslation), and dropping weights to Q3_K_L <strong>hallucinates an entire unrelated paragraph</strong>.</li><li>But the 240 MB is not the biggest block: <strong>making the translation service leave during dubbing saves 2.8 GB at once</strong>.</li></ol>
+<figure><img alt="Figure 1: One translation process, four very different numbers" loading="lazy" src="../../../media/memory/en/tr1.png"><figcaption>Figure 1: One translation process, four very different numbers</figcaption></figure>
+<h2>1. First, agree on the metric: four numbers, only two are trustworthy</h2>
+<p>The same <code>llama-server</code>, measured four ways:</p>
+<div class="tablewrap"><table><colgroup><col style="width:15.4%"><col style="width:22.8%"><col style="width:32.7%"><col style="width:29.1%"></colgroup><thead><tr><th>Metric</th><th>Measured</th><th>Meaning</th><th>Trust</th></tr></thead><tbody><tr><td><code>ps</code> RSS</td><td>2959 MB</td><td>Resident set, <strong>including 2.4 GB of mmap'd weight pages</strong></td><td>Low: shrinks when pages are reclaimed</td></tr><tr><td><code>footprint</code> phys_footprint</td><td>599 MB</td><td>Process dirty pages</td><td>Low: <strong>excludes Metal buffers</strong></td></tr><tr><td>System wired delta</td><td><strong>2851 MB</strong> (2844–2860 across three runs)</td><td>Locked, non-swappable memory</td><td>High: this is what kills 8 GB machines</td></tr><tr><td>llama.cpp "device memory"</td><td><strong>2798 MiB</strong></td><td>Model + KV + compute buffers</td><td>Highest: computed by the software, reproducible</td></tr></tbody></table></div>
+<p>The last row comes from the <code>memory breakdown</code> line in the startup log; no external tool needed:</p>
+<div class="tablewrap"><table><colgroup><col style="width:29.3%"><col style="width:19.5%"><col style="width:17.1%"><col style="width:17.1%"><col style="width:17.0%"></colgroup><thead><tr><th>Device</th><th>Total</th><th>Weights</th><th>Context</th><th>Compute</th></tr></thead><tbody><tr><td>MTL0 (Metal)</td><td>2798 MiB</td><td>2368</td><td>334</td><td>96</td></tr><tr><td>Host (CPU)</td><td>564 MiB</td><td>525</td><td>0</td><td>39</td></tr></tbody></table></div>
+<p>That is why the rest of this article uses "device memory": wired moves ±0.3 GB with system load, RSS and footprint each miss half the truth, while the <code>model / context / compute</code> components are deterministic.</p>
+<h2>2. Where 2798 MiB goes: 85% is weights that cannot move</h2>
+<figure><img alt="Figure 2: Where the 2798 MiB actually goes" loading="lazy" src="../../../media/memory/en/tr2.png"><figcaption>Figure 2: Where the 2798 MiB actually goes</figcaption></figure>
+<div class="tablewrap"><table><colgroup><col style="width:20.1%"><col style="width:13.7%"><col style="width:13.7%"><col style="width:52.5%"></colgroup><thead><tr><th>Component</th><th>Size</th><th>Share</th><th>Who controls it</th></tr></thead><tbody><tr><td>Model weights</td><td>2368 MiB</td><td><strong>84.6%</strong></td><td>Fixed by the quantization file; not changeable at runtime</td></tr><tr><td>Context KV</td><td>334 MiB</td><td>11.9%</td><td>Adjustable with <code>-c</code>, <code>-ctk/-ctv</code></td></tr><tr><td>Compute buffers</td><td>96 MiB</td><td>3.4%</td><td>Adjustable with <code>-ub</code>/<code>-b</code>, backend</td></tr></tbody></table></div>
+<p>The model is a 4B-parameter gemma3 architecture with 34 layers and 4 KV heads. Q4_K_M gives <strong>5.12 BPW</strong> and a 2.31 GiB file. It is mmap'd as read-only pages, so it barely shows up in <code>footprint</code> — but it still occupies physical memory.</p>
+<p>One easily missed detail: gemma3 uses <strong>sliding-window attention</strong>. Five of every six layers keep KV only for the most recent 1024 tokens (<code>n_swa = 1024</code>, <code>is_swa = 1</code> in the log), and only one layer is global. So KV grows at one sixth the rate of a fully global model. That is good news (context is cheap), and it also means <strong>context was never the big block</strong>.</p>
+<h2>3. Weights: save 242 MB, get hallucinations</h2>
+<p>Since context is only 334 MiB, the obvious move is to compress the weights. At ctx 2048, three quantizations compare as follows — files 2375 / 2268 / 2133 MB, saving at most 242 MB:</p>
+<div class="tablewrap"><table><colgroup><col style="width:17.2%"><col style="width:14.0%"><col style="width:22.6%"><col style="width:46.2%"></colgroup><thead><tr><th>Weights</th><th>Device memory</th><th>9-segment equivalence</th><th>Result</th></tr></thead><tbody><tr><td>Q4_K_M (current)</td><td>2672 MiB</td><td><strong>9/9</strong></td><td>Baseline</td></tr><tr><td>Q4_K_S</td><td>2453 MiB</td><td>5/9</td><td>Meaning preserved, wording changes randomly</td></tr><tr><td>Q3_K_L</td><td>2430 MiB</td><td><strong>1/9</strong></td><td>Segment 3 outputs unrelated content</td></tr></tbody></table></div>
+<p>The Q3_K_L failure (input is an ordinary subtitle instruction):</p>
+<pre><code class="language-text">Input: Please make sure the subtitles match the speaker and stay inside
+       the segment boundaries after translation.
+Q3_K_L: Hello everyone, welcome to today&#x27;s show.
+        Today we are going to talk about artificial intelligence. Artificial
+        intelligence, also known as AI…
+        (followed by six paragraphs of unrelated boilerplate)</code></pre>
+<p>This is not "a slightly worse translation"; <strong>the model is broken</strong>. For segment-by-segment dubbing, one bad subtitle ruins an entire segment, and 240 MB is not worth it.</p>
+<p>Q4_K_S looks like it "just rephrases" (5/9 segments change), but translation output is fed directly into speech synthesis and duration alignment. Wording that changes every segment breaks regression tests, terminology consistency and user expectations. Our conclusion: <strong>Q4_K_M is the floor for this model; the weights stay put.</strong></p>
+<h2>4. Context: the only "free" space</h2>
+<figure><img alt="Figure 3: The real cost of the context window" loading="lazy" src="../../../media/memory/en/tr3.png"><figcaption>Figure 3: The real cost of the context window</figcaption></figure>
+<div class="tablewrap"><table><colgroup><col style="width:33.3%"><col style="width:19.0%"><col style="width:31.0%"><col style="width:16.7%"></colgroup><thead><tr><th>Context</th><th>KV cache</th><th>Device memory</th><th>vs 8192</th></tr></thead><tbody><tr><td>1024</td><td>136 MiB</td><td>2593 MiB</td><td>−205</td></tr><tr><td>2048</td><td>214 MiB</td><td>2672 MiB</td><td>−126</td></tr><tr><td>4096</td><td>254 MiB</td><td>2714 MiB</td><td>−84</td></tr><tr><td><strong>8192 (current)</strong></td><td><strong>334 MiB</strong></td><td><strong>2798 MiB</strong></td><td>—</td></tr><tr><td>16384</td><td>494 MiB</td><td>2966 MiB</td><td>+168</td></tr></tbody></table></div>
+<p>The KV formula is straightforward:</p>
+<pre><code class="language-text">per token = 5 global layers × (2 heads × 256) × 2 (K/V) × 2 B
+          + 29 sliding-window layers (fixed 1536 cells)
+            window 1024 + one ubatch of headroom</code></pre>
+<p>So the global part adds 40 MiB per 1024 tokens, and the sliding-window part is a fixed 174 MiB.</p>
+<p>This project translates <strong>segment by segment</strong>: a segment is usually a few dozen characters, the longest measured one just over 300, and with the system prompt and output it stays under 1000 tokens. An 8192 window therefore has 8× headroom and is pure waste. <strong>At 2048 there is still 4× headroom, and all 9 segments are byte-identical</strong> — this is the only "free" 126 MiB in the article.</p>
+<p>Why not 1024? It passes too, but leaves only 2× headroom; once a user pastes a long paragraph, the context quietly pushes out the system prompt at the front. Saving 78 MiB less buys a safety margin, and it is worth it.</p>
+<h2>5. KV quantization: another 100 MiB, still identical output</h2>
+<p><code>-ctk q8_0 -ctv q8_0</code> compresses K/V from f16 to 8 bit:</p>
+<div class="tablewrap"><table><colgroup><col style="width:25.0%"><col style="width:14.3%"><col style="width:23.2%"><col style="width:37.5%"></colgroup><thead><tr><th>Configuration</th><th>KV cache</th><th>Device memory</th><th>9-segment equivalence</th></tr></thead><tbody><tr><td>ctx 8192, f16</td><td>334 MiB</td><td>2798 MiB</td><td>9/9</td></tr><tr><td>ctx 8192, q8_0</td><td>177 MiB</td><td>2629 MiB</td><td><strong>9/9</strong></td></tr><tr><td>ctx 2048, f16</td><td>214 MiB</td><td>2672 MiB</td><td>9/9</td></tr><tr><td><strong>ctx 2048, q8_0</strong></td><td><strong>114 MiB</strong></td><td><strong>2560 MiB</strong></td><td><strong>9/9</strong></td></tr><tr><td>ctx 8192, q4_0</td><td>94 MiB</td><td>2546 MiB</td><td>4/9</td></tr></tbody></table></div>
+<p>The q4_0 failure is not "different wording" either: segment 6 reverses the condition.</p>
+<pre><code class="language-text">Source: If the window is not smaller than the real requirement, the three
+        generated audio files are byte-for-byte identical.
+q4_0:   If the audio file generated three times is not smaller than the actual
+        requirement, the bytes of the three audio files are completely identical.</code></pre>
+<p>"Window" became "audio file", and the condition was reversed. KV quantization at 8 bit is safe (9/9 identical); at 4 bit it already breaks reasoning. That 100 MiB boundary is much clearer than the one on weights.</p>
+<figure><img alt="Figure 4: The more you save, the riskier it gets" loading="lazy" src="../../../media/memory/en/tr4.png"><figcaption>Figure 4: The more you save, the riskier it gets</figcaption></figure>
+<h2>6. Two switches that look like savings but are not worth it</h2>
+<p><strong><code>--parallel 4</code></strong>: translation is strictly serial (one segment after another). Four slots make nothing faster, but each slot needs its own KV (including the fixed sliding-window overhead): at ctx 2048, KV grows from 214 to 272 MiB and device memory from 2672 to 2715. <strong>Keep <code>--parallel 1</code>.</strong></p>
+<p><strong><code>-ngl 0</code> (pure CPU)</strong>: wired drops from 2851 MB to <strong>6 MB</strong>, which looks like a saviour for 8 GB machines. The price:</p>
+<figure><img alt="Figure 5: The CPU path is not free memory" loading="lazy" src="../../../media/memory/en/tr5.png"><figcaption>Figure 5: The CPU path is not free memory</figcaption></figure>
+<div class="tablewrap"><table><colgroup><col style="width:39.6%"><col style="width:27.1%"><col style="width:33.3%"></colgroup><thead><tr><th></th><th>GPU (default)</th><th>CPU (-ngl 0)</th></tr></thead><tbody><tr><td>Peak RSS</td><td>2959 MB</td><td><strong>4663 MB</strong></td></tr><tr><td>footprint</td><td>599 MB</td><td><strong>2977 MB</strong></td></tr><tr><td>Wired delta</td><td>2851 MB</td><td>6 MB</td></tr><tr><td>Per-segment latency</td><td>1.0–1.5 s</td><td>1.3–2.0 s (+30%)</td></tr></tbody></table></div>
+<p>Memory did not disappear; it moved from "locked" to "compressible anonymous pages". The machine still has to hold 4.7 GB. On an 8 GB machine, the first video decode pushes it into the compressor. The CPU path is a fallback for "not enough GPU memory but it must run", not an optimisation.</p>
+<h2>7. Recommended startup flags</h2>
+<pre><code class="language-diff"> llama-server -m translategemma-4b-it-Q4_K_M.gguf \
+   --host 127.0.0.1 --port 19528 \
+   -ngl 99 \
+-  -c 8192 --parallel 1 --no-jinja
++  -c 2048 --parallel 1 --no-jinja \
++  -ctk q8_0 -ctv q8_0</code></pre>
+<div class="tablewrap"><table><colgroup><col style="width:33.1%"><col style="width:15.7%"><col style="width:51.2%"></colgroup><thead><tr><th>Metric</th><th>Before</th><th>After</th></tr></thead><tbody><tr><td>Device memory</td><td>2798 MiB</td><td><strong>2560 MiB</strong> (−8.5%)</td></tr><tr><td>wired</td><td>≈2851 MB</td><td>≈2690 MB</td></tr><tr><td>Peak RSS</td><td>2959 MB</td><td>2669 MB</td></tr><tr><td>Per-segment latency</td><td>1.0–1.5 s</td><td>1.0–1.5 s (no measurable difference)</td></tr><tr><td>9-segment output</td><td>Baseline</td><td><strong>Byte-identical</strong></td></tr></tbody></table></div>
+<p>The saving is small, but it is <strong>zero-risk</strong>: weights untouched, sampling unchanged, only unused reservation and unnecessary precision removed. Before shipping we still recommend a byte-for-byte regression on the same fixed inputs — that is where every "9/9" in this article comes from.</p>
+<h2>8. The real big block: make it leave when it should</h2>
+<p>The translation model is only needed for the "translate" step of AI analysis. Once started, it stays resident until the process ends. During dubbing, the component that actually needs memory is TTS:</p>
+<figure><img alt="Figure 6: Should the translation service stay during dubbing?" loading="lazy" src="../../../media/memory/en/tr6.png"><figcaption>Figure 6: Should the translation service stay during dubbing?</figcaption></figure>
+<div class="tablewrap"><table><colgroup><col style="width:35.2%"><col style="width:31.5%"><col style="width:33.3%"></colgroup><thead><tr><th>During dubbing</th><th>Resident together</th><th>Mutually exclusive</th></tr></thead><tbody><tr><td>TTS</td><td>1963 MB</td><td>1963 MB</td></tr><tr><td>Translation service</td><td>2794 MB</td><td>0</td></tr><tr><td><strong>Total wired</strong></td><td><strong>4757 MB</strong></td><td><strong>1963 MB</strong></td></tr></tbody></table></div>
+<p>So before every synthesis, call <code>releaseForHeavyJob()</code> to stop the service, and reload it via mmap the next time it is needed (0.8–2.4 s):</p>
+<pre><code class="language-dart">// segment_dubbing_editor: before dubbing
+await ServiceManager.instance.releaseForHeavyJob(&#x27;a TTS run&#x27;);</code></pre>
+<p><strong>The 240 MB saved on the model is dwarfed by the 2.8 GB saved by residency policy.</strong> The optimisation order should be: first make components that should not be present leave, then talk about model parameters.</p>
+<h2>9. Reproduction commands</h2>
+<pre><code class="language-bash"># 1) Memory breakdown: start with -v; the log has model / context / compute
+llama-server -m translategemma-4b-it-Q4_K_M.gguf --port 19528 \
+  -ngl 99 -c 2048 --parallel 1 --no-jinja -v 2&gt;&amp;1 | \
+  grep -E &quot;memory breakdown|llama_kv_cache: size|compute buffer&quot;
+
+# 2) Four metrics
+ps -o rss= -p &lt;pid&gt;                                    # RSS
+/usr/bin/footprint -p &lt;pid&gt; | grep phys_footprint      # footprint
+/usr/bin/vm_stat | grep -E &quot;Pages wired|Pages free&quot;    # wired (before and after)
+
+# 3) Equivalence: temperature 0, byte-for-byte comparison
+curl -s http://127.0.0.1:19528/v1/chat/completions \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d &#x27;{&quot;messages&quot;:[{&quot;role&quot;:&quot;system&quot;,&quot;content&quot;:&quot;You are a translator...&quot;},
+                   {&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;text to translate&quot;}],
+       &quot;model&quot;:&quot;translate&quot;,&quot;temperature&quot;:0}&#x27; | jq -r &#x27;.choices[0].message.content&#x27;</code></pre>
+<h2>10. Next</h2>
+<ul><li><strong>Prefix caching</strong>: multiple segments share the same system prompt, and llama.cpp's slot can reuse it. This saves latency, not memory, but makes "reload per segment" invisible.</li><li><strong>Smaller weights that are not broken</strong>: we need a QAT (quantization-aware training) version, not Q4 pushed down to Q3 — the latter has been shown to hallucinate.</li><li><strong>A 12B model</strong>: better quality, but forget it below 32 GB; the precondition is solving TTS and ASR coexistence first.</li><li><strong>Make 2048 + KV q8 the default</strong>: first build a regression set of real subtitles, not just 9 synthetic texts.</li></ul>
+<hr>
+<p><em>Next: "A 1.4 GB ASR model that uses 2.1 GB of memory" — five whisper models × four decoding settings, with a selection table for low-memory machines.</em></p>
+<p><strong>Dublane · Xiang Dong</strong></p>
+  </article>
+  <nav class="series-nav" aria-label="Series navigation"><a href="../tts-memory/"><span class="label">← Previous</span>Dubbing memory</a><a class="next" href="../asr-memory/"><span class="label">Next →</span>ASR selection</a></nav>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

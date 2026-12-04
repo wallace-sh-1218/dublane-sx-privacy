@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One AI dubbing run ate 5 GB of memory · Dublane</title>
+<meta name="description" content="One AI dubbing run ate 5 GB of memory. Part 1 of Dublane&#x27;s memory-strategy series, measured on a 16 GB M3.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/memory/tts-memory/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/memory/tts-memory/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/memory/tts-memory/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/memory/tts-memory/">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../../memory/tts-memory/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><a href="../">Memory strategy</a><span class="sep">/</span><span aria-current="page">One AI dubbing run ate 5 GB of memory</span></nav>
+
+  <div class="callout"><a href="../../../memory/tts-memory/">Read the original Chinese edition →</a></div>
+  <article class="sheet article">
+<h1>One AI dubbing run ate 5 GB of memory: how we cut VoxCPM2's footprint to a third</h1>
+<div class="series"><span>Memory strategy 1 / 3 · ① TTS memory · ② Translation model memory · ③ ASR model selection</span></div>
+<div class="lead"><p>Test machine: 16 GB M3 MacBook Air / macOS 26.3.1 / Dublane 1.1.6 / VoxCPM2 BaseLM-Q8_0 + Acoustic-F16</p><p>Author: Dublane · Xiang Dong</p></div>
+<h2>The short version</h2>
+<ol><li><strong>Dubbing memory is not one number, it is three</strong>: <code>RSS 5.2 GB</code>, <code>footprint 3.4 GB</code>, and <code>system wired delta +5.2 GB</code>. On an 8 GB machine, <strong>wired</strong> is what decides whether the machine survives or restarts.</li><li><strong>Two big costs</strong>: beyond the weights, more than half of the memory came from "the upstream code hard-codes a 32768 context" and "the translation model and TTS are resident at the same time". After shrinking the context to the task and making the two mutually exclusive: <strong>footprint 3367 → 2776 MB, wired 5316 → 1963 MB (−63%), time 9.9 → 6.9 s</strong>.</li><li><strong>Nothing was lost in audio quality</strong>: the same text generated at <code>ctx=32768 / 1024 / 256</code> produced wav files with <strong>identical sha256</strong>. As long as the window is at least as large as the real task, the output is byte-for-byte identical.</li></ol>
+<figure><img alt="Figure 1: Memory breakdown of one dubbing run" loading="lazy" src="../../../media/memory/en/tts1.png"><figcaption>Figure 1: Memory breakdown of one dubbing run</figcaption></figure>
+<h2>1. First, which "memory" number on macOS actually matters?</h2>
+<p>The same dubbing run, three tools, three answers:</p>
+<div class="tablewrap"><table><colgroup><col style="width:16.4%"><col style="width:11.2%"><col style="width:30.0%"><col style="width:42.4%"></colgroup><thead><tr><th>Metric</th><th>Value</th><th>Meaning</th><th>When it lies</th></tr></thead><tbody><tr><td><code>ps</code> RSS</td><td>5.2 GB</td><td>Resident set, <strong>including mmap'd weight pages</strong></td><td>Pages get reclaimed when idle, so the number shrinks by itself</td></tr><tr><td><code>footprint</code> phys_footprint</td><td>3.4 GB</td><td>The process's own dirty memory</td><td>Does not include <code>wired</code> GPU / I/O buffers</td></tr><tr><td><code>vm_stat</code> wired delta</td><td><strong>+5.2 GB</strong></td><td>Memory the system locked and <strong>cannot swap out</strong></td><td>This is what kills an 8 GB machine</td></tr></tbody></table></div>
+<p>Reproduce the first and third numbers:</p>
+<pre><code class="language-bash"># Peak RSS / footprint
+/usr/bin/time -l voxcpm2-cli -t &quot;...&quot; -o out.wav BaseLM.gguf Acoustic.gguf
+
+# System wired delta (sample once before start, once at peak)
+/usr/bin/vm_stat | grep -E &quot;wired|free|compressor&quot;</code></pre>
+<p>On an 8 GB M2 mini the conclusion is blunt: once wired approaches physical memory, the system starts compressing frantically and then restarts. That is exactly how our first version died.</p>
+<h2>2. Where the money goes: memory in three parts</h2>
+<p>One synthesis = <strong>weights</strong> + <strong>KV cache</strong> + <strong>compute graph / intermediate tensors</strong>.</p>
+<div class="tablewrap"><table><colgroup><col style="width:34.0%"><col style="width:29.8%"><col style="width:23.4%"><col style="width:12.8%"></colgroup><thead><tr><th>Scenario</th><th>Peak footprint</th><th>Wired delta</th><th>Time</th></tr></thead><tbody><tr><td>Default (GPU)</td><td>3365 MB</td><td><strong>+5169 MB</strong></td><td>10.4 s</td></tr><tr><td><code>--cpu</code></td><td>3562 MB</td><td><strong>+2798 MB</strong></td><td>7.0 s</td></tr><tr><td><code>--n-gpu-layers 0</code></td><td>4867 MB</td><td>+2488 MB</td><td>10.7 s</td></tr></tbody></table></div>
+<p>Three counter-intuitive findings:</p>
+<ul><li><strong>Running on the GPU uses more memory</strong>: weights and intermediate tensors both go into Metal buffers, and Metal buffers are wired. The CPU path is slightly slower, but turns 5.2 GB into 2.8 GB.</li><li><strong><code>--n-gpu-layers 0</code> has a larger footprint than <code>--cpu</code></strong> (4867 MB): it still uses the Metal backend, just without offloading layers, so it holds both CPU and Metal buffers.</li><li><strong>Time and memory are not one curve</strong>: default GPU 10.4 s, pure CPU 7.0 s. In our short-sentence case (a few dozen characters), moving data to the GPU costs more than the compute saves.</li></ul>
+<h2>3. The largest single cost: an 896 MiB KV cache</h2>
+<p>Upstream <code>voxcpm2_llm.cpp</code> hard-codes:</p>
+<pre><code class="language-cpp">cparams_local.n_ctx = 32768;</code></pre>
+<p>The CLI prints the cost itself:</p>
+<pre><code>llama_kv_cache: MTL0 KV buffer size = 896.00 MiB (32768 cells, 28 layers, 1/1 seqs),
+                K (f16) 448.00 MiB, V (f16) 448.00 MiB</code></pre>
+<p>28 layers × 2 KV heads × 128 dimensions × 2 (K/V) × 2 bytes ≈ <strong>28 KiB per cell</strong>. Therefore:</p>
+<div class="tablewrap"><table><colgroup><col style="width:64.8%"><col style="width:35.2%"></colgroup><thead><tr><th>Context</th><th>KV cache</th></tr></thead><tbody><tr><td>2048</td><td>56 MiB</td></tr><tr><td>4096</td><td>112 MiB</td></tr><tr><td>8192</td><td>224 MiB</td></tr><tr><td><strong>32768 (upstream default)</strong></td><td><strong>896 MiB</strong></td></tr></tbody></table></div>
+<figure><img alt="Figure 2: The context window determines KV-cache size" loading="lazy" src="../../../media/memory/en/tts2.png"><figcaption>Figure 2: The context window determines KV-cache size</figcaption></figure>
+<p>How much does one dubbing run actually need? "Text tokens + one token per decode step." Our longest measured line (262 characters) used just over 3000 cells. <strong>The default spends 90% of the cache on empty space.</strong></p>
+<h3>The precondition: output equivalence</h3>
+<p>Changing inference parameters risks quietly changing audio quality. So we ran an equivalence test first: the same long text, <code>steps=400</code>, generated once at <code>ctx=32768 / 1024 / 256</code>:</p>
+<pre><code>sha256 = c67c721dc8006300…   (1167404 B)   ← all three identical</code></pre>
+<p>In other words, <strong>as long as the window is at least as large as the real requirement, the result is byte-for-byte identical</strong>. Shrinking the context is pure profit.</p>
+<h3>Implementation detail: why an environment variable instead of <code>--ctx</code></h3>
+<p>We patched the CLI and pass the window through <code>VOXCPM2_CTX</code>.</p>
+<ul><li>Would an old runtime <strong>silently ignore</strong> an unknown <code>--ctx</code>? Worse: it swallowed <code>--ctx</code> as the positional argument <code>&lt;BaseLM.gguf&gt;</code> and crashed;</li><li>An environment variable needs no argument-parser change. An old runtime simply ignores it and falls back to the default, without crashing;</li><li>The app also does an ONNX-style probe: run <code>--help</code>, check whether the variable name is present, and log <code>context window control: MISSING (old runtime — KV stays at the CLI default)</code> if it is not.</li></ul>
+<p>The window formula (<code>TtsService.contextFor</code>):</p>
+<pre><code class="language-dart">clamp(steps + text characters × 2 + 128, 2048, 8192)</code></pre>
+<p>Give the window the task needs, not the worst case.</p>
+<h2>4. The second big cost: translation and TTS resident together</h2>
+<p>Our pipeline is "analyse first, then dub segment by segment". The translation service (<code>llama-server</code> + translategemma-4b) is started at step 4 and <strong>does not exit by itself</strong>. So during dubbing both models are resident. Measured:</p>
+<pre><code>system wired 10.5 GB / free 80 MB / compressor 3.0 GB
+dubbing time stretched from 7 s to 15.5 s</code></pre>
+<p>A 16 GB machine was already paging; an 8 GB machine restarted.</p>
+<p><strong>Fix</strong>: mutual exclusion. Stop the translation service before every synthesis, and do not restart it eagerly afterwards — translation is <strong>on demand</strong>, <code>llama-server</code> loads via mmap, and a reload takes only <strong>0.8–2.4 s</strong>.</p>
+<pre><code class="language-dart">// segment_dubbing_editor._generateDub()
+await ServiceManager.instance.releaseForHeavyJob(&#x27;a TTS run&#x27;);
+final handle = await TtsService.instance.startClone(...);</code></pre>
+<h2>5. The combined result</h2>
+<figure><img alt="Figure 3: Before vs after optimisation" loading="lazy" src="../../../media/memory/en/tts3.png"><figcaption>Figure 3: Before vs after optimisation</figcaption></figure>
+<div class="tablewrap"><table><colgroup><col style="width:41.2%"><col style="width:20.6%"><col style="width:20.6%"><col style="width:17.6%"></colgroup><thead><tr><th>Metric</th><th>Before</th><th>After</th><th>Change</th></tr></thead><tbody><tr><td>Peak footprint</td><td>3367 MB</td><td>2776 MB</td><td>−18%</td></tr><tr><td><strong>Wired delta</strong></td><td><strong>5316 MB</strong></td><td><strong>1963 MB</strong></td><td><strong>−63%</strong></td></tr><tr><td>Time</td><td>9.9 s</td><td>6.9 s</td><td>−30%</td></tr></tbody></table></div>
+<p>8 GB machines went from "certain restart" to "it runs"; 16 GB machines went from "close everything else" to "a browser can stay open".</p>
+<h2>6. The trap we hit: the optimisation was never in the shipped binary</h2>
+<p>This is the most useful story from the project.</p>
+<p>Our patched CLI lives in <code>runtimes/tts/voxcpm2-cli</code>, and the packaging script copies <code>runtimes/<strong></code> into the app bundle. But </strong><code>flutter run/build macos</code> during development does not use that copy** — it copies the old runtime recovered from the installed app. So:</p>
+<pre><code class="language-bash">APP=build/…/Debug/Dublane.app/Contents/Resources
+strings $APP/tts/voxcpm2-cli | grep -c VOXCPM2_CTX   # 0 = the patch is not in the debug bundle</code></pre>
+<p>The symptom: the code converged the context, but the measured KV was still 896 MiB and memory did not drop at all. For a while we thought the formula was wrong.</p>
+<p><strong>Fix</strong>: add a Run Script phase at the end of the Xcode Runner target that copies <code>runtimes/**</code> into <code>$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH</code>, plus a self-check:</p>
+<pre><code class="language-bash">shasum -a 256 runtimes/tts/voxcpm2-cli \
+  build/.../Dublane.app/Contents/Resources/tts/voxcpm2-cli   # must match</code></pre>
+<p>Lesson: <strong>a performance optimisation must verify that it is actually running in the binary you think it is</strong>, otherwise you are measuring the previous version.</p>
+<h2>7. What we have not done yet (next round)</h2>
+<ul><li><strong>mmap the Acoustic weights</strong>: <code>load()</code> currently <code>read()</code>s 1.7 GB into anonymous memory, so it is dirty rather than page cache;</li><li><strong>a smaller quantized acoustic model</strong>: the 1.7 GB F16 model is the second-largest weight block;</li><li><strong>a low-memory preflight check</strong>: on <code>&lt; 16 GiB</code>, warn and suggest closing the preview, or default to <code>--cpu</code>.</li></ul>
+<h2>Appendix: reproduction commands</h2>
+<pre><code class="language-bash"># 1. Peak RSS / footprint
+DYLD_LIBRARY_PATH=Resources/tts /usr/bin/time -l \
+  Resources/tts/voxcpm2-cli -t &quot;text to synthesize&quot; -o /tmp/a.wav \
+  --seed 42 --steps 400 BaseLM-Q8_0.gguf Acoustic-F16.gguf
+
+# 2. Inspect KV size (patched CLI)
+VOXCPM2_CTX=2048 DYLD_LIBRARY_PATH=Resources/tts \
+  Resources/tts/voxcpm2-cli -t &quot;hello&quot; -o /tmp/b.wav \
+  BaseLM-Q8_0.gguf Acoustic-F16.gguf 2&gt;&amp;1 | grep &quot;KV buffer size&quot;
+# → MTL0 KV buffer size = 56.00 MiB
+
+# 3. Equivalence check
+shasum -a 256 /tmp/a.wav /tmp/b.wav</code></pre>
+<hr>
+<p><em>Next: "A 2.4 GB translation model, only 240 MB is tunable" — why the weights cannot move, why context 2048 is still identical, and where the real 2.8 GB goes.</em></p>
+<p><strong>Dublane · Xiang Dong</strong></p>
+  </article>
+  <nav class="series-nav" aria-label="Series navigation"><span></span><a class="next" href="../translate-model/"><span class="label">Next →</span>Translation memory</a></nav>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

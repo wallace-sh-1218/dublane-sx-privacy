@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.4 GB 的识别模型，为什么吃掉 2.1 GB 内存 · Dublane</title>
+<meta name="description" content="1.4 GB 的识别模型，为什么吃掉 2.1 GB 内存。Dublane 内存策略系列第 3 篇，16 GB M3 实测。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/memory/asr-memory/">
+<link rel="icon" href="../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/memory/asr-memory/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/memory/asr-memory/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/memory/asr-memory/">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../">首页</a>
+      <a href="../../../pricing.html">价格</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../../#support">支持</a>
+      <a href="../../" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a class="" href="../../en/memory/asr-memory/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">首页</a><span class="sep">/</span><a href="../../">技术调研</a><span class="sep">/</span><a href="../">内存策略</a><span class="sep">/</span><span aria-current="page">1.4 GB 的识别模型，为什么吃掉 2.1 GB 内存</span></nav>
+
+  
+  <article class="sheet article">
+<h1>1.4 GB 的语音识别模型，为什么吃掉 2.1 GB 内存</h1>
+<div class="series"><span>系列第三篇 · 共三篇：① TTS 内存/显存 · ② 翻译模型内存 · ③ ASR 模型选型</span></div>
+<div class="lead"><p>测试环境：16 GB M3 / macOS 26.3.1 / whisper.cpp（<code>whisper-cli</code>，Metal 后端）</p><p>作者：Dublane·声巷 向东</p></div>
+<h2>结论先行</h2>
+<ol><li><strong>运行时内存 ≈ 模型文件 + 0.4–0.7 GB</strong>，而且<strong>换模型是最线性的收益</strong>：<code>small</code>(467 MB) 只要 991 MB wired，<code>medium</code>(1.46 GB) 要 2264 MB。</li><li><strong>量化几乎免费</strong>：medium 量化到 <code>q5_0</code>（514 MB）后内存降到 58%，<strong>测试集上识别结果逐字相同</strong>（0% WER/CER）。</li><li><strong><code>large-v3-turbo</code> 是意外之喜</strong>：比 medium <strong>更准</strong>、<strong>更快</strong>（60 秒音频 7.4 s vs 10.8 s）、内存还<strong>小 200 MB</strong>。</li><li><strong>默认的 <code>-bs 5 -bo 5</code>（beam search）很贵</strong>：同一段音频时间 ×3.5、内存 +240 MB，只在少数场景才值回票价。</li></ol>
+<figure><img alt="图 1：五种模型的真实内存占用" loading="lazy" src="../../media/memory/zh/asr1.png"><figcaption>图 1：五种模型的真实内存占用</figcaption></figure>
+<h2>一、测什么、怎么测</h2>
+<p>语音识别的「内存」同样有三个数字（和前两篇一致的口径）：</p>
+<ul><li><code>ps</code> RSS：含 mmap 的模型文件页；</li><li><code>footprint</code>：进程 dirty 部分；</li><li><strong><code>vm_stat</code> wired 增量</strong>：8 GB 机器真正在意的那个数字。</li></ul>
+<p>测试素材四段：</p>
+<div class="tablewrap"><table><colgroup><col style="width:10.9%"><col style="width:10.9%"><col style="width:10.9%"><col style="width:42.0%"><col style="width:25.3%"></colgroup><thead><tr><th>片段</th><th>时长</th><th>语言</th><th>特点</th><th>参考文本</th></tr></thead><tbody><tr><td>tts_en</td><td>8.5 s</td><td>英</td><td>App 自己的 TTS 合成</td><td>✅ 精确已知</td></tr><tr><td>tts_en2</td><td>12 s</td><td>英</td><td>带数字与专有名词（Pew / 42,000 / 2002）</td><td>✅ 精确已知</td></tr><tr><td>tts_zh</td><td>9.6 s</td><td>中</td><td>同上</td><td>✅ 精确已知</td></tr><tr><td>alton30</td><td>30 s</td><td>英</td><td>真实宣传片，有音乐音效</td><td>❌ 用多模型一致性代替</td></tr><tr><td>cctv60</td><td>60 s</td><td>中</td><td>真实新闻播报（本产品的输出）</td><td>❌ 同上</td></tr></tbody></table></div>
+<p>「用 App 自己的 TTS 合成已知文本」这一招很好用：<strong>参考文本 100% 确定</strong>，WER/CER 就是真实错误率，不用人工标注。代价是音频偏干净——所以我们同时保留了真实素材，用来观察模型间的分歧。</p>
+<p>评测计算：英文按词（WER），中文按字（CER），先归一化（大小写/标点、繁体→简体、数字写法如 “forty two thousand” → 42000）。</p>
+<h2>二、内存：模型文件只是起点</h2>
+<figure><img alt="图 2：模型文件大小 ≠ 运行时内存" loading="lazy" src="../../media/memory/zh/asr2.png"><figcaption>图 2：模型文件大小 ≠ 运行时内存</figcaption></figure>
+<div class="tablewrap"><table><colgroup><col style="width:26.9%"><col style="width:13.5%"><col style="width:15.4%"><col style="width:19.2%"><col style="width:25.0%"></colgroup><thead><tr><th>模型</th><th>文件</th><th>峰值 RSS</th><th><strong>wired 增量</strong></th><th>60 s 音频耗时</th></tr></thead><tbody><tr><td>small</td><td>467 MB</td><td>887 MB</td><td><strong>991 MB</strong></td><td>3.7 s</td></tr><tr><td>medium-q5_0</td><td>514 MB</td><td>1204 MB</td><td><strong>1312 MB</strong></td><td>10.4 s</td></tr><tr><td>medium-q8_0</td><td>785 MB</td><td>1493 MB</td><td><strong>1584 MB</strong></td><td>10.2 s</td></tr><tr><td><strong>large-v3-turbo</strong></td><td>1549 MB</td><td>1921 MB</td><td><strong>2050 MB</strong></td><td><strong>7.4 s</strong></td></tr><tr><td>medium (f16)</td><td>1463 MB</td><td>2112 MB</td><td><strong>2264 MB</strong></td><td>10.8 s</td></tr></tbody></table></div>
+<p>三个可复用的观察：</p>
+<ul><li><strong>固定开销 0.4–0.7 GB</strong>：编码器/解码器缓冲 + KV 缓存 + 词表。所以「把模型减半」并不等于「内存减半」。</li><li><strong>量化是真收益</strong>：medium 从 f16 到 q5_0，模型 −65%、wired −42%，而我们的测试集上<strong>输出逐字相同</strong>。</li><li><strong>大模型不一定更吃内存</strong>：<code>large-v3-turbo</code> 是蒸馏架构（解码层少），文件更大、内存反而更小，并且更快——<strong>内存、速度、准确率三者它同时赢</strong>，这是本次调研最重要的发现。</li></ul>
+<h2>三、解码参数：默认值最贵</h2>
+<figure><img alt="图 3：beam search 的代价" loading="lazy" src="../../media/memory/zh/asr3.png"><figcaption>图 3：beam search 的代价</figcaption></figure>
+<p>同一段 60 秒中文音频，medium(f16)，只改解码参数：</p>
+<div class="tablewrap"><table><colgroup><col style="width:37.2%"><col style="width:12.0%"><col style="width:15.6%"><col style="width:35.2%"></colgroup><thead><tr><th>解码参数</th><th>耗时</th><th>峰值 RSS</th><th>与默认输出的字错率</th></tr></thead><tbody><tr><td><code>-bs 5 -bo 5</code>（默认）</td><td>10.8 s</td><td>2112 MB</td><td>—</td></tr><tr><td><code>-bs 3 -bo 3</code></td><td>8.4 s</td><td>2069 MB</td><td>10.9%</td></tr><tr><td><code>-bs 2 -bo 2</code></td><td>7.9 s</td><td>2018 MB</td><td>0.9%</td></tr><tr><td><code>-bs 1 -bo 1</code>（贪心）</td><td><strong>7.3 s</strong></td><td><strong>1869 MB</strong></td><td>0.5%</td></tr></tbody></table></div>
+<p>注意这列数字的<strong>不规律</strong>：<code>-bs 3</code> 和默认差 10.9%，而更激进的 <code>-bs 2</code>、贪心却几乎一致（0.5–0.9%）。这说明在真实素材上，解码参数的差异更多是<strong>抖动</strong>而不是稳定的质量高低——所以「调参数省时间」需要 A/B，而不能拍脑袋。</p>
+<ul><li>默认参数会<strong>保留 5 条候选 + 失败时按温度回退重试</strong>，长音频上代价被放大；贪心解码能省 3.5 倍时间和 240 MB。</li><li>但<strong>不能无脑关</strong>：在 30 秒的英文宣传片上，<code>-bs 3 -bo 3</code> 反而崩成了一句 <code>We'll be right back.</code>——音乐/音效重的素材上，beam search 的不稳定性更明显。</li><li>我们的结论：<strong>保持默认（beam 5）作为线上默认</strong>，只在低内存机型上提供「快速模式」（贪心）。</li></ul>
+<h2>四、质量：差异只在真实素材上出现</h2>
+<figure><img alt="图 4：识别质量差异在哪" loading="lazy" src="../../media/memory/zh/asr4.png"><figcaption>图 4：识别质量差异在哪</figcaption></figure>
+<p>干净朗读音频（三段，共 98 个评测单元）：</p>
+<div class="tablewrap"><table><colgroup><col style="width:30.8%"><col style="width:15.4%"><col style="width:38.5%"><col style="width:15.3%"></colgroup><thead><tr><th>模型</th><th>英文 23 词</th><th>英文 26 词（含数字/专名）</th><th>中文 49 字</th></tr></thead><tbody><tr><td>small</td><td>0%</td><td>0%</td><td><strong>4.1%</strong></td></tr><tr><td>medium / q8_0 / q5_0</td><td>0%</td><td>0%</td><td>0%</td></tr><tr><td>large-v3-turbo</td><td>0%</td><td>0%</td><td>0%</td></tr></tbody></table></div>
+<p><strong>所有模型在干净音频上都是满分</strong>（除了 small 在中文上错 2 个字）。真正拉开差距的是真实素材——用「与其它四个模型的一致性」做代理指标：</p>
+<div class="tablewrap"><table><colgroup><col style="width:37.7%"><col style="width:29.5%"><col style="width:32.8%"></colgroup><thead><tr><th>模型</th><th>中文新闻（字错率）</th><th>英文宣传片（词错率）</th></tr></thead><tbody><tr><td>small</td><td>8.8%</td><td>8.1%</td></tr><tr><td>medium(f16/ q8_0/ q5_0)</td><td><strong>5.0–5.4%</strong></td><td><strong>3.2%</strong></td></tr><tr><td>large-v3-turbo</td><td>8.1%</td><td>7.0%</td></tr></tbody></table></div>
+<p>这里要<strong>诚实地说明</strong>：没有人工标准答案时这是一致性指标，不是真值 WER；它衡量的是「换模型会不会改变你的字幕」。有意思的是 large-v3-turbo 在中文上分歧更大——它更倾向于<strong>改写</strong>（补标点、修顺语气），而不是逐字复述。</p>
+<h3>一个容易踩的坑：简繁</h3>
+<p>同一段中文，medium 输出<strong>繁体</strong>、large-v3-turbo 输出<strong>简体</strong>：</p>
+<pre><code>medium(f16): 這一結果基於皮尤研究中心的最新調查…
+large-v3-turbo: 这一结果基于皮尤研究中心的最新调查…</code></pre>
+<p>对中文产品这不是小事：下游如果是简体的翻译模型/字幕，繁体会带来额外的转换成本。<strong>评测和上线都要先把简繁归一化</strong>，否则量表会虚高（我们第一版就因此算出 34.7% 的「字错率」）。</p>
+<h2>五、选型建议</h2>
+<div class="tablewrap"><table><colgroup><col style="width:20.2%"><col style="width:27.0%"><col style="width:52.8%"></colgroup><thead><tr><th>场景</th><th>建议</th><th>理由</th></tr></thead><tbody><tr><td>默认（≥16 GB）</td><td><strong>large-v3-turbo</strong></td><td>更准、更快、内存更小（2050 MB）</td></tr><tr><td>想再省内存</td><td><strong>medium-q5_0</strong></td><td>1312 MB，测试集输出与 f16 相同；中文简体需自行转换</td></tr><tr><td>8 GB 低内存机型</td><td><strong>small</strong></td><td>991 MB，但中文会少量丢字，建议提示用户</td></tr><tr><td>高精度批处理</td><td>medium(f16) + beam 5</td><td>一致性最好，代价是时间</td></tr><tr><td>低电量/实时</td><td>贪心（<code>-bs 1 -bo 1</code>）</td><td>时间 ×0.7、内存 −11%，但要接受质量波动</td></tr></tbody></table></div>
+<p>内存对总预算的意义：<strong>ASR + 翻译 + TTS 三者同场</strong>时（我们的完整流程），ASR 是相对小的一块（1–2 GB），但它和翻译服务（2.8 GB）叠加，就是 8 GB 机器的生死线——这也是我们把「互斥驻留」做成默认行为的原因（见第二篇）。</p>
+<h2>六、下一步</h2>
+<ul><li><strong>量化默认化</strong>：把 <code>medium-q5_0</code> 作为低内存档的默认选项（需要先补一组真实素材的人工标注，验证简繁与专有名词）；</li><li><strong>Core ML / ANE 路线</strong>：WhisperKit 之类的实现可以把编码器放到神经引擎、内存与耗时都可能再降一档；</li><li><strong>更小的替代模型</strong>：SenseVoice / sherpa-onnx zipformer 这类中文优先的模型体积只有几十到几百 MB，但需要重新做标点与时间戳的工程；</li><li><strong>分块识别</strong>：我们已经是按 VAD 分段调用，进一步限制单次输入长度可以让峰值更平稳（收益有限，模型开销占大头）。</li></ul>
+<h2>附：复现命令</h2>
+<pre><code class="language-bash">W=Resources/whisper/whisper-cli
+
+# 峰值 RSS / footprint（macOS 自带 time -l 会给 maximum resident set size）
+/usr/bin/time -l $W --model ggml-medium.bin --language zh \
+  --output-json --output-file /tmp/out --no-prints -pp --file cctv60.wav
+
+# wired 增量：起进程前/峰值各读一次 vm_stat
+/usr/bin/vm_stat | grep -E &quot;Pages wired|Pages free|Pages occupied&quot;
+
+# 量化 medium（需自建 whisper-quantize）
+whisper-quantize ggml-medium.bin ggml-medium-q5_0.bin q5_0
+
+# 解码参数对比
+$W --model ggml-medium.bin --language zh -bs 1 -bo 1 --no-prints -f cctv60.wav</code></pre>
+<hr>
+<p><strong>系列小结</strong>：三篇下来其实是同一条经验——<strong>先把指标定义对（RSS / footprint / wired），再让「该退场的组件」确实退场（互斥驻留），最后才去调模型本身的参数</strong>。前两步的收益，通常比换模型大得多。</p>
+<p><strong>Dublane·声巷 向东</strong></p>
+  </article>
+  <nav class="series-nav" aria-label="Series navigation"><a href="../translate-model/"><span class="label">← 上一篇</span>翻译模型的 240 MB</a><span></span></nav>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../">首页</a>
+      <a href="../../../pricing.html">价格</a>
+      <a href="../../../privacy.html">Privacy</a>
+      <a href="../../../terms.html">Terms</a>
+      <a href="../../../refund.html">Refunds</a>
+      <a href="../../../aup.html">Acceptable use</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

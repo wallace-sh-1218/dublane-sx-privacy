@@ -7,6 +7,27 @@
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
+# Technical reports are public but unlisted: keep them out of search indexes
+# while still allowing readers to follow the FAQ link.
+/reports/*
+  X-Robots-Tag: noindex, follow
+
+# Report audio never changes under the same name.
+/reports/media/tts/indextts/normalized/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/reports/media/tts/indextts/ref11/normalized/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/reports/media/tts/audiocpp/normalized/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/reports/media/memory/zh/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/reports/media/memory/en/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Media and screenshots never change under the same name.
 # One path per block: Cloudflare only honours the last path line of a block.
 # guide.css / guide.js are deliberately left out — they are not content-hashed,

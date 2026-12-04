@@ -52,6 +52,7 @@ ORIGIN="${SITE_ORIGIN:-$(default_origin)}"
 [ -f "$ROOT/index.html" ] || die "index.html not found in $ROOT"
 [ -f "$ROOT/deploy/_headers" ] || die "deploy/_headers is missing"
 [ -f "$ROOT/deploy/_redirects" ] || die "deploy/_redirects is missing"
+[ -d "$ROOT/reports" ] || die "reports/ is missing"
 
 rm -rf "$DIST"
 mkdir -p "$DIST"
@@ -63,6 +64,7 @@ mkdir -p "$DIST"
 cp "$ROOT"/*.html "$DIST/"
 cp -R "$ROOT/help" "$DIST/help"
 cp -R "$ROOT/assets" "$DIST/assets"
+cp -R "$ROOT/reports" "$DIST/reports"
 
 # Domain verification files (Waffo, Apple, search consoles) live under
 # deploy/.well-known/ and are published as-is when present.

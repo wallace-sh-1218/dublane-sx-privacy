@@ -257,6 +257,45 @@ table.plain tr:last-child td { border-bottom: 0; }
 .callout strong { margin-right: 8px; }
 .callout--ok { border-left-color: var(--ok); }
 
+/* ---------- FAQ ---------- */
+
+.faq {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.faq details { border-bottom: 1px solid var(--line); }
+.faq details:last-child { border-bottom: 0; }
+.faq summary {
+  position: relative;
+  padding: 16px 48px 16px 20px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: "+";
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.faq details[open] summary::after { content: "−"; }
+.faq summary:hover { color: var(--link); }
+.faq details > p {
+  margin: 0;
+  padding: 0 20px 18px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
 /* ---------- footer ---------- */
 
 footer.site {

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IndexTTS-2.5 dual-reference evaluation · Dublane</title>
+<meta name="description" content="IndexTTS-2.5 on M3 / MPS with two reference voices: voice, emotion vectors, text emotion, audio emotion, speed, and a VoxCPM2 comparison.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/tts/indextts/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/tts/indextts/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/tts/indextts/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/tts/indextts/">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../../tts/indextts/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><a href="../">TTS</a><span class="sep">/</span><span aria-current="page">IndexTTS-2.5</span></nav>
+
+  <section class="hero report-hero">
+    <h1>IndexTTS-2.5 dual-reference evaluation</h1>
+    <p class="lede">Two references, the same lines and emotion parameters. Group A uses a CCTV news voice; group B uses 0–9.5 s of 11.wav. VoxCPM2 is included as an approximate comparison.</p>
+    <ul class="tags"><li class="tag tag--accent">IndexTTS-2.5 · 0.8B</li><li class="tag">PyTorch 2.8 · MPS</li><li class="tag">M3 · 16 GB</li><li class="tag">VoxCPM2 comparison</li></ul>
+  </section>
+
+  <section class="block">
+    <p><b>Model:</b> IndexTTS-2.5 (0.8B), macOS M3 / 16 GB / MPS. Group A reference: <code>assets/ref/ref_cctv_9s.wav</code> (CCTV news, 9.5 s). Group B reference: <code>assets/ref/ref11_0s_9.5s.wav</code> (0–9.5 s of <code>11.wav</code>, loudness-normalised).</p>
+    <div class="callout">Playback is loudness-normalised (-18 LUFS / TP -1.5 dB) for a fair A/B. Speaker similarity is CAMPPlus cosine similarity against each reference; CER compares Whisper medium transcripts with the target text; F0 and energy peaks show emotion and speed differences. Naturalness, human-likeness and believable emotion still need your ears.</div>
+
+    <h2>A. Reference A: CCTV news, 9.5 s</h2>
+    <h3>Baseline</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Baseline: same line, no emotion control</b><span class="audio-id">13_baseline_emo_text</span></div>
+  <div class="audio-sub">no emo_vector / emo_text / emo_audio</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/13_baseline_emo_text.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.711 · CER 0.0 · RTF 26.7 · 6.7s · F0 217.2Hz · energy peaks 3.58/s</div>
+</div><h3>Emotion vectors</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: angry 1.0</b><span class="audio-id">02_vector_angry</span></div>
+  <div class="audio-sub">emo_vector=[0,1,0,0,0,0,0,0]</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/02_vector_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.553 · CER 0.037 · RTF 26.99 · 5.94s · F0 288.4Hz · energy peaks 5.05/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: sad 1.0</b><span class="audio-id">03_vector_sad</span></div>
+  <div class="audio-sub">emo_vector=[0,0,1,0,0,0,0,0]</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/03_vector_sad.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.681 · CER 0.0 · RTF 9.18 · 8.82s · F0 267.3Hz · energy peaks 3.29/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: happy 1.0</b><span class="audio-id">04_vector_happy</span></div>
+  <div class="audio-sub">emo_vector=[1,0,0,0,0,0,0,0]</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/04_vector_happy.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.649 · CER 0.0 · RTF 13.95 · 5.83s · F0 293.0Hz · energy peaks 4.46/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Angry at 0.5 strength</b><span class="audio-id">06_vector_angry_a05</span></div>
+  <div class="audio-sub">same vector, emo_alpha=0.5</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/06_vector_angry_a05.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.723 · CER 0.0 · RTF 9.62 · 7.91s · F0 308.2Hz · energy peaks 5.57/s</div>
+</div><h3>Text / audio emotion</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Text emotion: fear</b><span class="audio-id">07_emo_text_fear</span></div>
+  <div class="audio-sub">emo_text=&#x27;You scared me! Are you a ghost?&#x27;, alpha=0.6</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/07_emo_text_fear.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.738 · CER 0.0 · RTF 11.98 · 6.91s · F0 229.3Hz · energy peaks 4.63/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion reference audio: angry</b><span class="audio-id">09_emo_audio_angry</span></div>
+  <div class="audio-sub">emo_audio=output of case 02, alpha=1.0</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/09_emo_audio_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.659 · CER 0.0 · RTF 18.35 · 5.99s · F0 319.2Hz · energy peaks 5.51/s</div>
+</div><h3>Duration control</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Duration factor 0.8 (faster)</b><span class="audio-id">10_speed_fast_08</span></div>
+  <div class="audio-sub">duration_factor=0.8</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/10_speed_fast_08.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.813 · CER 0.0 · RTF 16.62 · 11.91s · F0 233.4Hz · energy peaks 3.78/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Duration factor 1.2 (slower)</b><span class="audio-id">11_speed_slow_12</span></div>
+  <div class="audio-sub">duration_factor=1.2</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/11_speed_slow_12.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.768 · CER 0.0 · RTF 12.75 · 17.39s · F0 223.3Hz · energy peaks 3.39/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Long line, neutral</b><span class="audio-id">12_long_dub_neutral</span></div>
+  <div class="audio-sub">no emotion control; listen for naturalness</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/12_long_dub_neutral.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.797 · CER 0.0 · RTF 9.04 · 13.97s · F0 232.1Hz · energy peaks 3.94/s</div>
+</div><h3>VoxCPM2 comparison</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Comparison: VoxCPM2 long line</b><span class="audio-id">compare_voxcpm2_long</span></div>
+  <div class="audio-sub">same reference, same text, no instruction</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/compare_voxcpm2_long.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.715 · CER 0.0 · 11.04s · F0 228.4Hz · energy peaks 4.26/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Comparison: VoxCPM2 angry instruction</b><span class="audio-id">compare_voxcpm2_angry</span></div>
+  <div class="audio-sub">-t &#x27;(angry, lower voice, slightly faster)…&#x27;</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/normalized/compare_voxcpm2_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.676 · CER 0.0 · 5.28s · F0 246.9Hz · energy peaks 3.98/s</div>
+</div>
+
+    <h2>B. Reference B: 11.wav, 0–9.5 s</h2>
+    <p class="sub">IndexTTS-2.5 with the same lines and emotion parameters. Long cases 10 / 11 / 12 use built-in chunking because of the 16 GB memory limit.</p>
+    <h3>IndexTTS · Baseline</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Baseline: same line, no emotion control</b><span class="audio-id">13_baseline_emo_text</span></div>
+  <div class="audio-sub">same text, no emotion parameters</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/13_baseline_emo_text.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.852 · CER 0.0 · RTF 21.89 · 6.94s · F0 90.5Hz · energy peaks 3.6/s</div>
+</div><h3>IndexTTS · Emotion vectors</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: angry 1.0</b><span class="audio-id">02_vector_angry</span></div>
+  <div class="audio-sub">same emo_vector as group A</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/02_vector_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.649 · CER 0.0 · RTF 14.2 · 6.55s · F0 246.7Hz · energy peaks 3.36/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: sad 1.0</b><span class="audio-id">03_vector_sad</span></div>
+  <div class="audio-sub">same emo_vector as group A</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/03_vector_sad.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.626 · CER 0.037 · RTF 9.3 · 8.46s · F0 201.2Hz · energy peaks 3.43/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion vector: happy 1.0</b><span class="audio-id">04_vector_happy</span></div>
+  <div class="audio-sub">same emo_vector as group A</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/04_vector_happy.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.703 · CER 0.0 · RTF 11.2 · 5.34s · F0 256.6Hz · energy peaks 5.06/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Angry at 0.5 strength</b><span class="audio-id">06_vector_angry_a05</span></div>
+  <div class="audio-sub">emo_alpha=0.5</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/06_vector_angry_a05.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.66 · CER 0.0 · RTF 10.41 · 6.78s · F0 171.8Hz · energy peaks 4.13/s</div>
+</div><h3>IndexTTS · Text / audio emotion</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Text emotion: fear</b><span class="audio-id">07_emo_text_fear</span></div>
+  <div class="audio-sub">emo_text=&#x27;You scared me! Are you a ghost?&#x27;</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/07_emo_text_fear.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.821 · CER 0.0 · RTF 13.18 · 7.02s · F0 101.0Hz · energy peaks 3.99/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Emotion reference audio: angry</b><span class="audio-id">09_emo_audio_angry</span></div>
+  <div class="audio-sub">emo_audio=output of case 02</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/09_emo_audio_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.6 · CER 0.0 · RTF 19.44 · 6.03s · F0 215.4Hz · energy peaks 3.65/s</div>
+</div><h3>IndexTTS · Duration control</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Duration factor 0.8 (faster)</b><span class="audio-id">10_speed_fast_08</span></div>
+  <div class="audio-sub">duration_factor=0.8</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/10_speed_fast_08.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.838 · CER 0.0 · RTF 14.31 · 11.79s · F0 93.6Hz · energy peaks 3.99/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Duration factor 1.2 (slower)</b><span class="audio-id">11_speed_slow_12</span></div>
+  <div class="audio-sub">duration_factor=1.2</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/11_speed_slow_12.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.907 · CER 0.0 · RTF 7.29 · 18.5s · F0 93.6Hz · energy peaks 3.73/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Long line, neutral</b><span class="audio-id">12_long_dub_neutral</span></div>
+  <div class="audio-sub">no emotion control</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/12_long_dub_neutral.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.898 · CER 0.0 · RTF 12.02 · 15.44s · F0 93.4Hz · energy peaks 3.95/s</div>
+</div>
+
+    <h3>Group B: VoxCPM2 comparison (instruction mapping)</h3>
+    <p class="sub">VoxCPM2 has no 8-D vector, no strength control and no emotion reference audio, so it can only approximate with a prefix instruction. Cases 06 and 09 are &#x27;forced closest&#x27;, not equivalent capabilities.</p>
+    <h3>Baseline</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Baseline: no instruction</b><span class="audio-id">vx_13_baseline_emo_text</span></div>
+  <div class="audio-sub">direct clone, no style prefix</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_13_baseline_emo_text.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.65 · CER 0.0 · RTF 5.18 · 7.2s · F0 111.3Hz · energy peaks 2.92/s</div>
+</div><h3>Emotion instructions</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Angry instruction</b><span class="audio-id">vx_02_vector_angry</span></div>
+  <div class="audio-sub">(angry, lower voice, slightly faster)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_02_vector_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.658 · CER 0.0 · RTF 5.84 · 6.08s · F0 81.1Hz · energy peaks 4.61/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Sad instruction</b><span class="audio-id">vx_03_vector_sad</span></div>
+  <div class="audio-sub">(sad, slow, low voice)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_03_vector_sad.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.65 · CER 0.0 · RTF 4.95 · 6.4s · F0 86.2Hz · energy peaks 3.59/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Happy instruction</b><span class="audio-id">vx_04_vector_happy</span></div>
+  <div class="audio-sub">(happy, light tone, a smile in the voice)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_04_vector_happy.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.635 · CER 0.0 · RTF 4.64 · 6.4s · F0 83.7Hz · energy peaks 4.06/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Angry, restrained (approximation)</b><span class="audio-id">vx_06_vector_angry_a05</span></div>
+  <div class="audio-sub">(angry but restrained, moderate volume)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_06_vector_angry_a05.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.606 · CER 0.0 · RTF 4.66 · 6.24s · F0 81.6Hz · energy peaks 3.85/s</div>
+</div><h3>Text emotion / forced closest</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Fear instruction</b><span class="audio-id">vx_07_emo_text_fear</span></div>
+  <div class="audio-sub">(afraid, trembling voice, slightly fast)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_07_emo_text_fear.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.625 · CER 0.0 · RTF 4.68 · 5.92s · F0 87.0Hz · energy peaks 3.89/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Intense anger (approximation)</b><span class="audio-id">vx_09_emo_audio_angry</span></div>
+  <div class="audio-sub">(angry, intense, like an argument)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_09_emo_audio_angry.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.634 · CER 0.0 · RTF 4.66 · 5.92s · F0 112.1Hz · energy peaks 4.22/s</div>
+</div><h3>Speed instructions</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Slightly faster</b><span class="audio-id">vx_10_speed_fast_08</span></div>
+  <div class="audio-sub">(slightly faster)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_10_speed_fast_08.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.616 · CER 0.0 · RTF 4.59 · 12.96s · F0 89.0Hz · energy peaks 4.01/s</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Slightly slower</b><span class="audio-id">vx_11_speed_slow_12</span></div>
+  <div class="audio-sub">(slightly slower)</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_11_speed_slow_12.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.683 · CER 0.0 · RTF 4.23 · 14.08s · F0 91.6Hz · energy peaks 4.12/s</div>
+</div><h3>Long line</h3>
+<div class="audio-card">
+  <div class="audio-head"><b>Long line: no instruction</b><span class="audio-id">vx_12_long_dub_neutral</span></div>
+  <div class="audio-sub">direct clone, no style prefix</div>
+  <audio controls preload="none" src="../../../media/tts/indextts/ref11/normalized/vx_12_long_dub_neutral.wav"></audio>
+  <div class="audio-metrics">Speaker similarity 0.605 · CER 0.0 · RTF 4.19 · 13.28s · F0 93.6Hz · energy peaks 3.84/s</div>
+</div>
+
+    <h2>C. Comparison (similarity / F0 Hz / RTF)</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Case</th><th>IndexTTS · A</th><th>IndexTTS · B</th><th>VoxCPM2 · B</th><th>VoxCPM2 note</th></tr>
+      <tr><td>Baseline: same line, no emotion control</td><td class="num">0.711 / 217.2 / 26.7</td><td class="num">0.852 / 90.5 / 21.89</td><td class="num">0.65 / 111.3 / 5.18</td><td class="muted">no instruction</td></tr><tr><td>Emotion vector: angry 1.0</td><td class="num">0.553 / 288.4 / 26.99</td><td class="num">0.649 / 246.7 / 14.2</td><td class="num">0.658 / 81.1 / 5.84</td><td class="muted">instruction</td></tr><tr><td>Emotion vector: sad 1.0</td><td class="num">0.681 / 267.3 / 9.18</td><td class="num">0.626 / 201.2 / 9.3</td><td class="num">0.65 / 86.2 / 4.95</td><td class="muted">instruction</td></tr><tr><td>Emotion vector: happy 1.0</td><td class="num">0.649 / 293.0 / 13.95</td><td class="num">0.703 / 256.6 / 11.2</td><td class="num">0.635 / 83.7 / 4.64</td><td class="muted">instruction</td></tr><tr><td>Angry at 0.5 strength</td><td class="num">0.723 / 308.2 / 9.62</td><td class="num">0.66 / 171.8 / 10.41</td><td class="num">0.606 / 81.6 / 4.66</td><td class="muted">forced closest (no intensity control)</td></tr><tr><td>Text emotion: fear</td><td class="num">0.738 / 229.3 / 11.98</td><td class="num">0.821 / 101.0 / 13.18</td><td class="num">0.625 / 87.0 / 4.68</td><td class="muted">instruction</td></tr><tr><td>Emotion reference audio: angry</td><td class="num">0.659 / 319.2 / 18.35</td><td class="num">0.6 / 215.4 / 19.44</td><td class="num">0.634 / 112.1 / 4.66</td><td class="muted">forced closest (no emotion reference input)</td></tr><tr><td>Duration factor 0.8 (faster)</td><td class="num">0.813 / 233.4 / 16.62</td><td class="num">0.838 / 93.6 / 14.31</td><td class="num">0.616 / 89.0 / 4.59</td><td class="muted">instruction, not an exact 0.8x factor</td></tr><tr><td>Duration factor 1.2 (slower)</td><td class="num">0.768 / 223.3 / 12.75</td><td class="num">0.907 / 93.6 / 7.29</td><td class="num">0.683 / 91.6 / 4.23</td><td class="muted">instruction, not an exact 1.2x factor</td></tr><tr><td>Long line, neutral</td><td class="num">0.797 / 232.1 / 9.04</td><td class="num">0.898 / 93.4 / 12.02</td><td class="num">0.605 / 93.6 / 4.19</td><td class="muted">no instruction</td></tr>
+    </table></div>
+    <p class="hint">Similarity is computed against each reference, so absolute values are not comparable across columns; only within-column changes are meaningful. A blank RTF means no timing was recorded.</p>
+
+    <nav class="series-nav"><span></span><a class="next" href="../audiocpp/"><span class="label">Next</span>audio.cpp Q8 / Metal →</a></nav>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why a 1.4 GB ASR model uses 2.1 GB of memory · Dublane</title>
+<meta name="description" content="Why a 1.4 GB ASR model uses 2.1 GB of memory. Part 3 of Dublane&#x27;s memory-strategy series, measured on a 16 GB M3.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/memory/asr-memory/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/memory/asr-memory/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/memory/asr-memory/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/memory/asr-memory/">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../../memory/asr-memory/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><a href="../">Memory strategy</a><span class="sep">/</span><span aria-current="page">Why a 1.4 GB ASR model uses 2.1 GB of memory</span></nav>
+
+  <div class="callout"><a href="../../../memory/asr-memory/">Read the original Chinese edition →</a></div>
+  <article class="sheet article">
+<h1>Why a 1.4 GB speech-recognition model uses 2.1 GB of memory</h1>
+<div class="series"><span>Memory strategy 3 / 3 · ① TTS memory · ② Translation model memory · ③ ASR model selection</span></div>
+<div class="lead"><p>Test machine: 16 GB M3 / macOS 26.3.1 / whisper.cpp (<code>whisper-cli</code>, Metal backend)</p><p>Author: Dublane · Xiang Dong</p></div>
+<h2>The short version</h2>
+<ol><li><strong>Runtime memory ≈ model file + 0.4–0.7 GB</strong>, and <strong>switching models is the most linear gain</strong>: <code>small</code> (467 MB) needs only 991 MB wired, while <code>medium</code> (1.46 GB) needs 2264 MB.</li><li><strong>Quantization is almost free</strong>: medium quantized to <code>q5_0</code> (514 MB) drops memory to 58%, and <strong>the test-set transcripts are character-for-character identical</strong> (0% WER/CER).</li><li><strong><code>large-v3-turbo</code> is a pleasant surprise</strong>: <strong>more accurate</strong> than medium, <strong>faster</strong> (7.4 s vs 10.8 s for 60 s of audio), and <strong>200 MB smaller</strong>.</li><li><strong>The default <code>-bs 5 -bo 5</code> (beam search) is expensive</strong>: 3.5× the time and +240 MB on the same audio, and it only pays off in a few scenarios.</li></ol>
+<figure><img alt="Figure 1: Real memory use of five models" loading="lazy" src="../../../media/memory/en/asr1.png"><figcaption>Figure 1: Real memory use of five models</figcaption></figure>
+<h2>1. What we measured and how</h2>
+<p>Speech recognition "memory" also has three numbers (same convention as the previous two articles):</p>
+<ul><li><code>ps</code> RSS: includes mmap'd model pages;</li><li><code>footprint</code>: the process's dirty part;</li><li><strong><code>vm_stat</code> wired delta</strong>: the number an 8 GB machine actually cares about.</li></ul>
+<p>Five test clips:</p>
+<div class="tablewrap"><table><colgroup><col style="width:10.5%"><col style="width:10.5%"><col style="width:10.5%"><col style="width:38.0%"><col style="width:30.5%"></colgroup><thead><tr><th>Clip</th><th>Duration</th><th>Language</th><th>Characteristics</th><th>Reference text</th></tr></thead><tbody><tr><td>tts_en</td><td>8.5 s</td><td>English</td><td>Synthesized by the app's own TTS</td><td>✅ Exactly known</td></tr><tr><td>tts_en2</td><td>12 s</td><td>English</td><td>Numbers and proper nouns (Pew / 42,000 / 2002)</td><td>✅ Exactly known</td></tr><tr><td>tts_zh</td><td>9.6 s</td><td>Chinese</td><td>Same</td><td>✅ Exactly known</td></tr><tr><td>alton30</td><td>30 s</td><td>English</td><td>Real promo with music and effects</td><td>❌ Multi-model agreement used instead</td></tr><tr><td>cctv60</td><td>60 s</td><td>Chinese</td><td>Real news broadcast (this product's output)</td><td>❌ Same</td></tr></tbody></table></div>
+<p>"Use the app's own TTS to synthesize known text" works well: <strong>the reference text is 100% certain</strong>, so WER/CER is the real error rate without manual labelling. The price is that the audio is clean — so we kept real material as well, to observe disagreement between models.</p>
+<p>Evaluation: English by word (WER), Chinese by character (CER), after normalization (case/punctuation, Traditional → Simplified, number forms such as "forty two thousand" → 42000).</p>
+<h2>2. Memory: the model file is only the starting point</h2>
+<figure><img alt="Figure 2: Model file size ≠ runtime memory" loading="lazy" src="../../../media/memory/en/asr2.png"><figcaption>Figure 2: Model file size ≠ runtime memory</figcaption></figure>
+<div class="tablewrap"><table><colgroup><col style="width:25.5%"><col style="width:12.7%"><col style="width:14.5%"><col style="width:20.0%"><col style="width:27.3%"></colgroup><thead><tr><th>Model</th><th>File</th><th>Peak RSS</th><th><strong>Wired delta</strong></th><th>60 s audio time</th></tr></thead><tbody><tr><td>small</td><td>467 MB</td><td>887 MB</td><td><strong>991 MB</strong></td><td>3.7 s</td></tr><tr><td>medium-q5_0</td><td>514 MB</td><td>1204 MB</td><td><strong>1312 MB</strong></td><td>10.4 s</td></tr><tr><td>medium-q8_0</td><td>785 MB</td><td>1493 MB</td><td><strong>1584 MB</strong></td><td>10.2 s</td></tr><tr><td><strong>large-v3-turbo</strong></td><td>1549 MB</td><td>1921 MB</td><td><strong>2050 MB</strong></td><td><strong>7.4 s</strong></td></tr><tr><td>medium (f16)</td><td>1463 MB</td><td>2112 MB</td><td><strong>2264 MB</strong></td><td>10.8 s</td></tr></tbody></table></div>
+<p>Three reusable observations:</p>
+<ul><li><strong>Fixed overhead is 0.4–0.7 GB</strong>: encoder/decoder buffers + KV cache + vocabulary. So "halve the model" does not mean "halve the memory".</li><li><strong>Quantization is a real gain</strong>: medium from f16 to q5_0 is −65% model size and −42% wired, while <strong>the test-set output is character-for-character identical</strong>.</li><li><strong>A larger model does not always use more memory</strong>: <code>large-v3-turbo</code> is a distilled architecture (fewer decoder layers), so the file is larger but memory is smaller and it is faster. <strong>It wins memory, speed and accuracy at the same time</strong> — the most important finding of this study.</li></ul>
+<h2>3. Decoding parameters: the default is the most expensive</h2>
+<figure><img alt="Figure 3: The cost of beam search" loading="lazy" src="../../../media/memory/en/asr3.png"><figcaption>Figure 3: The cost of beam search</figcaption></figure>
+<p>Same 60 s Chinese audio, medium(f16), only the decoding parameters changed:</p>
+<div class="tablewrap"><table><colgroup><col style="width:37.0%"><col style="width:11.8%"><col style="width:14.1%"><col style="width:37.1%"></colgroup><thead><tr><th>Decoding</th><th>Time</th><th>Peak RSS</th><th>CER vs default output</th></tr></thead><tbody><tr><td><code>-bs 5 -bo 5</code> (default)</td><td>10.8 s</td><td>2112 MB</td><td>—</td></tr><tr><td><code>-bs 3 -bo 3</code></td><td>8.4 s</td><td>2069 MB</td><td>10.9%</td></tr><tr><td><code>-bs 2 -bo 2</code></td><td>7.9 s</td><td>2018 MB</td><td>0.9%</td></tr><tr><td><code>-bs 1 -bo 1</code> (greedy)</td><td><strong>7.3 s</strong></td><td><strong>1869 MB</strong></td><td>0.5%</td></tr></tbody></table></div>
+<p>Note the <strong>irregularity</strong>: <code>-bs 3</code> differs from the default by 10.9%, while the more aggressive <code>-bs 2</code> and greedy are almost identical (0.5–0.9%). This shows that on real material, decoding-parameter differences are mostly <strong>jitter</strong>, not a stable quality ranking — so "tune parameters to save time" needs an A/B test, not intuition.</p>
+<ul><li>The default <strong>keeps five candidates and retries with temperature fallback on failure</strong>, and the cost is amplified on long audio; greedy decoding saves 3.5× time and 240 MB.</li><li>But <strong>do not turn it off blindly</strong>: on a 30 s English promo, <code>-bs 3 -bo 3</code> collapsed to a single sentence, <code>We'll be right back.</code> On music/effects-heavy material, beam search is more unstable.</li><li>Our conclusion: <strong>keep the default (beam 5) for production</strong>, and offer a "fast mode" (greedy) only on low-memory machines.</li></ul>
+<h2>4. Quality: differences only appear on real material</h2>
+<figure><img alt="Figure 4: Where recognition quality differs" loading="lazy" src="../../../media/memory/en/asr4.png"><figcaption>Figure 4: Where recognition quality differs</figcaption></figure>
+<p>Clean read speech (three clips, 98 evaluation units in total):</p>
+<div class="tablewrap"><table><colgroup><col style="width:20.8%"><col style="width:16.7%"><col style="width:40.6%"><col style="width:21.9%"></colgroup><thead><tr><th>Model</th><th>English 23 words</th><th>English 26 words (numbers/proper nouns)</th><th>Chinese 49 characters</th></tr></thead><tbody><tr><td>small</td><td>0%</td><td>0%</td><td><strong>4.1%</strong></td></tr><tr><td>medium / q8_0 / q5_0</td><td>0%</td><td>0%</td><td>0%</td></tr><tr><td>large-v3-turbo</td><td>0%</td><td>0%</td><td>0%</td></tr></tbody></table></div>
+<p><strong>All models are perfect on clean audio</strong> (except small, which gets 2 Chinese characters wrong). The real differences show up on real material — using "agreement with the other four models" as a proxy:</p>
+<div class="tablewrap"><table><colgroup><col style="width:38.3%"><col style="width:30.0%"><col style="width:31.7%"></colgroup><thead><tr><th>Model</th><th>Chinese news (CER)</th><th>English promo (WER)</th></tr></thead><tbody><tr><td>small</td><td>8.8%</td><td>8.1%</td></tr><tr><td>medium(f16/ q8_0/ q5_0)</td><td><strong>5.0–5.4%</strong></td><td><strong>3.2%</strong></td></tr><tr><td>large-v3-turbo</td><td>8.1%</td><td>7.0%</td></tr></tbody></table></div>
+<p>We should be <strong>honest</strong> here: without a human reference this is an agreement metric, not true WER; it measures "will switching models change your subtitles". Interestingly, large-v3-turbo disagrees more on Chinese — it tends to <strong>rewrite</strong> (add punctuation, smooth the tone) rather than transcribe verbatim.</p>
+<h3>An easy trap: Traditional vs Simplified Chinese</h3>
+<p>The same Chinese audio: medium outputs <strong>Traditional Chinese</strong>, large-v3-turbo outputs <strong>Simplified Chinese</strong>:</p>
+<pre><code>medium(f16): 這一結果基於皮尤研究中心的最新調查…
+large-v3-turbo: 这一结果基于皮尤研究中心的最新调查…</code></pre>
+<p>For a Chinese product this is not a small matter: if the downstream translator/subtitle pipeline expects Simplified Chinese, Traditional adds conversion work. <strong>Normalize Traditional/Simplified before both evaluation and shipping</strong>, otherwise the metric will be inflated (our first version produced a fake 34.7% CER because of this).</p>
+<h2>5. Selection advice</h2>
+<div class="tablewrap"><table><colgroup><col style="width:23.9%"><col style="width:20.8%"><col style="width:55.3%"></colgroup><thead><tr><th>Scenario</th><th>Recommendation</th><th>Why</th></tr></thead><tbody><tr><td>Default (≥16 GB)</td><td><strong>large-v3-turbo</strong></td><td>More accurate, faster, less memory (2050 MB)</td></tr><tr><td>Save more memory</td><td><strong>medium-q5_0</strong></td><td>1312 MB; test-set output identical to f16; convert to Simplified yourself</td></tr><tr><td>8 GB low-memory machine</td><td><strong>small</strong></td><td>991 MB, but drops a few Chinese characters; warn the user</td></tr><tr><td>High-accuracy batch</td><td>medium(f16) + beam 5</td><td>Best consistency, at the cost of time</td></tr><tr><td>Low battery / real-time</td><td>greedy (<code>-bs 1 -bo 1</code>)</td><td>Time ×0.7, memory −11%, but accept quality jitter</td></tr></tbody></table></div>
+<p>What this means for the total budget: when <strong>ASR + translation + TTS are all present</strong> (our full pipeline), ASR is the smaller block (1–2 GB), but stacked on the translation service (2.8 GB) it is the survival line for an 8 GB machine — which is why we made "mutual exclusion" the default behaviour (see article 2).</p>
+<h2>6. Next</h2>
+<ul><li><strong>Make quantization the default</strong>: use <code>medium-q5_0</code> as the low-memory default (first add a human-labelled real-material set to verify Traditional/Simplified and proper nouns);</li><li><strong>Core ML / ANE</strong>: implementations such as WhisperKit can put the encoder on the Neural Engine, potentially lowering both memory and time;</li><li><strong>Smaller alternative models</strong>: Chinese-first models such as SenseVoice / sherpa-onnx zipformer are only tens to hundreds of MB, but need new punctuation and timestamp engineering;</li><li><strong>Chunked recognition</strong>: we already call it per VAD segment; further limiting the input length would smooth the peak (limited gain, since model overhead dominates).</li></ul>
+<h2>Appendix: reproduction commands</h2>
+<pre><code class="language-bash">W=Resources/whisper/whisper-cli
+
+# Peak RSS / footprint (macOS time -l prints maximum resident set size)
+/usr/bin/time -l $W --model ggml-medium.bin --language zh \
+  --output-json --output-file /tmp/out --no-prints -pp --file cctv60.wav
+
+# Wired delta: read vm_stat before start and at peak
+/usr/bin/vm_stat | grep -E &quot;Pages wired|Pages free|Pages occupied&quot;
+
+# Quantize medium (requires a locally built whisper-quantize)
+whisper-quantize ggml-medium.bin ggml-medium-q5_0.bin q5_0
+
+# Compare decoding parameters
+$W --model ggml-medium.bin --language zh -bs 1 -bo 1 --no-prints -f cctv60.wav</code></pre>
+<hr>
+<p><strong>Series summary</strong>: all three articles come down to one lesson — <strong>define the metric correctly first (RSS / footprint / wired), then make components that should not be present actually leave (mutual exclusion), and only then tune model parameters</strong>. The first two steps usually buy more than switching models.</p>
+<p><strong>Dublane · Xiang Dong</strong></p>
+  </article>
+  <nav class="series-nav" aria-label="Series navigation"><a href="../translate-model/"><span class="label">← Previous</span>Translation memory</a><span></span></nav>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

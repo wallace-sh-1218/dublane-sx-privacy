@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>技术调研 · Dublane</title>
+<meta name="description" content="Dublane 的端上模型评测：TTS 音质与内存、audio.cpp 推理，以及 macOS 内存策略。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/">
+<link rel="icon" href="../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../">首页</a>
+      <a href="../pricing.html">价格</a>
+      <a href="../help/">使用指南</a>
+      <a href="../#support">支持</a>
+      <a href="./" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a class="" href="en/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../">首页</a><span class="sep">/</span><span aria-current="page">技术调研</span></nav>
+
+  <section class="hero">
+    <h1>技术调研</h1>
+    <p class="lede">Dublane 在端上跑语音识别、翻译和语音合成。这里记录我们怎么选模型、怎么量内存，以及哪些结论最后进了产品。</p>
+    <p class="meta">更新于 2026-12</p>
+  </section>
+
+  <section class="block">
+    <div class="grid">
+      <a class="card zone-card" href="tts/">
+        <h3>TTS 专区 <span class="count">2 篇</span></h3>
+        <p>IndexTTS-2.5 的 PyTorch/MPS 与 audio.cpp Q8/Metal 实测：音色、情绪、语速、内存、RTF。</p>
+        <div class="more">进入专区</div>
+      </a>
+      <a class="card zone-card" href="memory/">
+        <h3>内存策略专区 <span class="count">3 篇</span></h3>
+        <p>TTS、翻译模型、ASR 的内存测量与优化：RSS / footprint / wired 三套口径，以及互斥驻留。</p>
+        <div class="more">进入专区</div>
+      </a>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>阅读提示</h2>
+    <div class="callout">所有数据来自本机实测：Apple M3 / 16 GB / macOS。报告是中文原文，英文版为逐篇翻译；客观指标只是代理，音质与自然度仍以试听为准。</div>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../">首页</a>
+      <a href="../pricing.html">价格</a>
+      <a href="../privacy.html">Privacy</a>
+      <a href="../terms.html">Terms</a>
+      <a href="../refund.html">Refunds</a>
+      <a href="../aup.html">Acceptable use</a>
+      <a href="../help/">使用指南</a>
+      <a href="./">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

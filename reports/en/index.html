@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical reports · Dublane</title>
+<meta name="description" content="On-device model evaluations from Dublane: TTS quality and memory, audio.cpp inference, and macOS memory strategy.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/">
+<link rel="icon" href="../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../">Home</a>
+      <a href="../../pricing.html">Pricing</a>
+      <a href="../../help/">User guide</a>
+      <a href="../../#support">Support</a>
+      <a href="./" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../">Home</a><span class="sep">/</span><span aria-current="page">Reports</span></nav>
+
+  <section class="hero">
+    <h1>Technical reports</h1>
+    <p class="lede">Dublane runs speech recognition, translation and speech synthesis on-device. These notes document how we chose the models, how we measured memory, and which findings shipped.</p>
+    <p class="meta">Updated Dec 2026</p>
+  </section>
+
+  <section class="block">
+    <div class="grid">
+      <a class="card zone-card" href="tts/">
+        <h3>TTS <span class="count">2 reports</span></h3>
+        <p>IndexTTS-2.5 on PyTorch/MPS and audio.cpp Q8/Metal: voice, emotion, speed, memory and RTF.</p>
+        <div class="more">Open section</div>
+      </a>
+      <a class="card zone-card" href="memory/">
+        <h3>Memory strategy <span class="count">3 articles</span></h3>
+        <p>TTS, translation and ASR memory: RSS / footprint / wired, and mutual exclusion of services.</p>
+        <div class="more">Open section</div>
+      </a>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>How to read these numbers</h2>
+    <div class="callout">Every number was measured on the same machine: Apple M3 / 16 GB / macOS. The Chinese pages are the originals; the English pages are full translations. Objective metrics are proxies — quality and naturalness still need listening.</div>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../">Home</a>
+      <a href="../../pricing.html">Pricing</a>
+      <a href="../../privacy.html">Privacy</a>
+      <a href="../../terms.html">Terms</a>
+      <a href="../../refund.html">Refunds</a>
+      <a href="../../aup.html">Acceptable use</a>
+      <a href="../../help/">User guide</a>
+      <a href="./">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

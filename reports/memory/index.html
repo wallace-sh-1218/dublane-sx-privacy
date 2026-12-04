@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内存策略 · Dublane</title>
+<meta name="description" content="Dublane 的 macOS 内存策略：RSS / footprint / wired 三套口径，TTS、翻译、ASR 的实测与优化。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/memory/">
+<link rel="icon" href="../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/memory/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/memory/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/memory/">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../">首页</a>
+      <a href="../../pricing.html">价格</a>
+      <a href="../../help/">使用指南</a>
+      <a href="../../#support">支持</a>
+      <a href="../" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a class="" href="../en/memory/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../">首页</a><span class="sep">/</span><a href="../">技术调研</a><span class="sep">/</span><span aria-current="page">内存策略专区</span></nav>
+
+  <section class="hero report-hero">
+    <h1>内存策略</h1>
+    <p class="lede">在 8 GB 和 16 GB Mac 上，真正决定会不会被顶到重启的不是 RSS，而是系统 wired。这个专区把三篇实测整理在一起：先统一口径，再让不该在场的组件退场，最后才调模型参数。</p>
+    <ul class="tags"><li class="tag tag--accent">3 articles</li><li class="tag">Apple M3 · 16 GB</li><li class="tag">Dublane · 声巷 向东</li></ul>
+  </section>
+
+  <section class="block">
+    <div class="grid"><a class="card zone-card" href="tts-memory/"><img class="cover" src="../media/memory/zh/cover-01-tts.png" alt="" loading="lazy"><h3><span class="count">01</span> 一段 AI 配音吃掉 5 GB 内存</h3><p>三套内存口径、896 MiB KV 缓存、上下文收敛与互斥驻留；wired 从 5316 MB 降到 1963 MB。</p><div class="more">阅读</div></a><a class="card zone-card" href="translate-model/"><img class="cover" src="../media/memory/zh/cover-02-translate.png" alt="" loading="lazy"><h3><span class="count">02</span> 2.4 GB 的翻译模型，能省下的只有 240 MB</h3><p>权重、上下文、计算缓冲的拆分；KV q8 与 4-bit 量化的质量边界。</p><div class="more">阅读</div></a><a class="card zone-card" href="asr-memory/"><img class="cover" src="../media/memory/zh/cover-03-asr.png" alt="" loading="lazy"><h3><span class="count">03</span> 1.4 GB 的识别模型，为什么吃掉 2.1 GB 内存</h3><p>5 个 whisper 模型 × 4 种解码参数；large-v3-turbo 同时赢下内存、速度与准确率。</p><div class="more">阅读</div></a></div>
+  </section>
+
+  <section class="block">
+    <div class="callout">系列共三篇，建议按 ① → ② → ③ 阅读。原始稿件首发于微信公众号「Dublane·声巷」，这里保留完整正文与图表。</div>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../">首页</a>
+      <a href="../../pricing.html">价格</a>
+      <a href="../../privacy.html">Privacy</a>
+      <a href="../../terms.html">Terms</a>
+      <a href="../../refund.html">Refunds</a>
+      <a href="../../aup.html">Acceptable use</a>
+      <a href="../../help/">使用指南</a>
+      <a href="../">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>
