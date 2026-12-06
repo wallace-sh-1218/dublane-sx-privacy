@@ -7,6 +7,10 @@
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
+# Language detection is not content-hashed: it must revalidate too.
+/assets/lang.js
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Technical reports are public but unlisted: keep them out of search indexes
 # while still allowing readers to follow the FAQ link.
 /reports/*

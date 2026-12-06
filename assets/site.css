@@ -162,6 +162,16 @@ section[id] { scroll-margin-top: 84px; }
 
 .hint { color: var(--muted); font-size: 0.85rem; margin: 10px 0 0; }
 
+.lang-note {
+  margin: 16px 0 0;
+  padding: 9px 14px;
+  background: var(--callout-bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
 /* ---------- sections ---------- */
 
 section.block { margin: 52px 0 0; }

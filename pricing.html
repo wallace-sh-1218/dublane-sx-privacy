@@ -10,20 +10,23 @@
 <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="assets/site.css">
 <link rel="icon" href="assets/brand/icon.png">
+<script src="assets/lang.js"></script>
 </head>
 <body>
 <main class="page">
   <header class="topbar topbar--sticky">
-    <a class="brand" href="./">Dublane <span>macOS dubbing editor</span></a>
+    <a class="brand" href="./" data-home-link data-home-en="./" data-home-zh="zh/">Dublane <span>video dubbing editor</span></a>
     <nav>
-      <a href="./">Home</a>
+      <a href="./" data-home-link data-home-en="./" data-home-zh="zh/">Home</a>
       <a href="pricing.html" aria-current="page">Pricing</a>
-      <a href="help/">User guide</a>
-      <a href="./#support">Support</a>
+      <a href="help/en/" data-guide-link data-guide-en="help/en/" data-guide-zh="help/">User guide</a>
+      <a href="./#support" data-home-link data-home-en="./#support" data-home-zh="zh/#support">Support</a>
     </nav>
-    <span class="lang"><a class="on" href="pricing.html" aria-current="true">EN</a><a href="zh/">中文</a></span>
+    <span class="lang"><a class="on" href="./" aria-current="true" data-set-lang="en">EN</a><a href="zh/" data-set-lang="zh">中文</a></span>
     <a class="btn btn--sm" href="https://github.com/wallace-sh-1218/dublane-sx-privacy/releases/download/v1.1.8/Dublane-1.1.8.dmg">Download</a>
   </header>
+
+  <p class="lang-note" data-zh-note hidden>此页目前只有英文版 · <a href="zh/" data-set-lang="zh">返回中文首页</a></p>
 
   <section class="hero">
     <h1>Pricing</h1>
@@ -91,7 +94,7 @@
     </p>
     <p class="cta-row" style="margin-top:16px">
       <a class="btn" href="https://github.com/wallace-sh-1218/dublane-sx-privacy/releases/download/v1.1.8/Dublane-1.1.8.dmg">Download the DMG</a>
-      <a class="btn btn--ghost" href="index.html#download">Version and SHA-256</a>
+      <a class="btn btn--ghost" href="index.html#download" data-home-link data-home-en="index.html#download" data-home-zh="zh/#download">Version and SHA-256</a>
     </p>
   </section>
 
@@ -142,13 +145,13 @@
 
   <footer class="site">
     <div class="links">
-      <a href="./">Home</a>
+      <a href="./" data-home-link data-home-en="./" data-home-zh="zh/">Home</a>
       <a href="pricing.html">Pricing</a>
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms of Service</a>
       <a href="refund.html">Refund Policy</a>
       <a href="aup.html">Acceptable Use</a>
-      <a href="help/">User guide</a>
+      <a href="help/en/" data-guide-link data-guide-en="help/en/" data-guide-zh="help/">User guide</a>
     </div>
     <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
     <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-home-en>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,18 +15,18 @@
 <link rel="alternate" hreflang="x-default" href="https://wallace-sh-1218.github.io/dublane-sx-privacy/">
 <link rel="stylesheet" href="assets/site.css">
 <link rel="icon" href="assets/brand/icon.png">
+<script src="assets/lang.js"></script>
 </head>
 <body>
 <main class="page">
   <header class="topbar topbar--sticky">
-    <a class="brand" href="./">Dublane <span>macOS dubbing editor</span></a>
+    <a class="brand" href="./">Dublane <span>video dubbing editor</span></a>
     <nav>
-      <a href="#screens">Screenshots</a>
-      <a href="pricing.html">Pricing</a>
-      <a href="help/">Guide</a>
+      <a href="./" aria-current="page">Home</a>
+      <a href="help/en/">Guide</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <span class="lang"><a class="on" href="./" aria-current="true">EN</a><a href="zh/">中文</a></span>
+    <span class="lang"><a class="on" href="./" aria-current="true" data-set-lang="en">EN</a><a href="zh/" data-set-lang="zh">中文</a></span>
     <a class="btn btn--sm" href="https://github.com/wallace-sh-1218/dublane-sx-privacy/releases/download/v1.1.8/Dublane-1.1.8.dmg">Download</a>
   </header>
 
@@ -268,8 +268,8 @@
       <a href="terms.html">Terms of Service</a>
       <a href="refund.html">Refund Policy</a>
       <a href="aup.html">Acceptable Use</a>
-      <a href="help/">User guide</a>
-      <a href="zh/" lang="zh-CN">中文</a>
+      <a href="help/en/" data-guide-link data-guide-en="help/en/" data-guide-zh="help/">User guide</a>
+      <a href="zh/" lang="zh-CN" data-set-lang="zh">中文</a>
     </div>
     <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
     <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
