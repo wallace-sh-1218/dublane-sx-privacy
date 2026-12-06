@@ -38,6 +38,9 @@
 /help/assets/shots/*
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/shots/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /help/assets/video/*
   Cache-Control: public, max-age=31536000, immutable
 

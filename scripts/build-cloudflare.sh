@@ -63,6 +63,7 @@ mkdir -p "$DIST"
 # /privacy from privacy.html, so the extensionless URLs need no rewrite rules.
 cp "$ROOT"/*.html "$DIST/"
 cp -R "$ROOT/help" "$DIST/help"
+cp -R "$ROOT/zh" "$DIST/zh"
 cp -R "$ROOT/assets" "$DIST/assets"
 cp -R "$ROOT/reports" "$DIST/reports"
 
@@ -89,8 +90,8 @@ mv "$DIST/privacy-policy.html.tmp" "$DIST/privacy-policy.html"
 if grep -rlq "$SOURCE_HOST" "$DIST"; then
   die "$SOURCE_HOST still present in dist/"
 fi
-if grep -rlq "$SOURCE_PATH" "$DIST"; then
-  die "$SOURCE_PATH still present in dist/"
+if grep -rlq "${SOURCE_HOST}${SOURCE_PATH}" "$DIST"; then
+  die "${SOURCE_HOST}${SOURCE_PATH} still present in dist/"
 fi
 
 # Every local href/src must resolve inside dist/. Runs when python3 exists
@@ -150,6 +151,7 @@ cat > "$DIST/sitemap.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://${ORIGIN}/</loc><priority>1.0</priority></url>
+  <url><loc>https://${ORIGIN}/zh/</loc><priority>0.9</priority></url>
   <url><loc>https://${ORIGIN}/pricing</loc><priority>0.8</priority></url>
   <url><loc>https://${ORIGIN}/help/</loc><priority>0.7</priority></url>
   <url><loc>https://${ORIGIN}/privacy</loc><priority>0.4</priority></url>

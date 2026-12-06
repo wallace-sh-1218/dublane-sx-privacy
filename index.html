@@ -9,270 +9,253 @@
 <meta name="waffo-verify" content="e9659b44c4e1d74a7825e9ce4a5f412a">
 <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://wallace-sh-1218.github.io/dublane-sx-privacy/">
+<link rel="alternate" hreflang="en" href="https://wallace-sh-1218.github.io/dublane-sx-privacy/">
+<link rel="alternate" hreflang="zh-CN" href="https://wallace-sh-1218.github.io/dublane-sx-privacy/zh/">
+<link rel="alternate" hreflang="x-default" href="https://wallace-sh-1218.github.io/dublane-sx-privacy/">
 <link rel="stylesheet" href="assets/site.css">
 <link rel="icon" href="assets/brand/icon.png">
 </head>
 <body>
 <main class="page">
-  <header class="topbar">
+  <header class="topbar topbar--sticky">
     <a class="brand" href="./">Dublane <span>macOS dubbing editor</span></a>
     <nav>
-      <a href="./" aria-current="page">Home</a>
+      <a href="#screens">Screenshots</a>
       <a href="pricing.html">Pricing</a>
-      <a href="help/">User guide</a>
+      <a href="help/">Guide</a>
       <a href="#faq">FAQ</a>
-      <a href="#support">Support</a>
     </nav>
+    <span class="lang"><a class="on" href="./" aria-current="true">EN</a><a href="zh/">中文</a></span>
+    <a class="btn btn--sm" href="https://github.com/wallace-sh-1218/dublane-sx-privacy/releases/download/v1.1.8/Dublane-1.1.8.dmg">Download</a>
   </header>
 
   <section class="hero">
-    <h1>Translate and re-voice your videos — on your own Mac.</h1>
+    <h1>Translate and re-voice video on your Mac.</h1>
     <p class="lede">
-      Dublane turns a video you already own into a version in another language:
-      it transcribes the speech, translates the subtitles, separates the voice
-      from the music, and generates a new voice track — all locally, with no
-      upload and no account.
+      Dublane turns a video you already own into another language: it transcribes the speech,
+      translates the subtitles, separates the voice from the music, and generates a new voice
+      track — locally, with no upload and no account.
     </p>
+    <div class="cta-row">
+      <a class="btn btn--lg" href="https://github.com/wallace-sh-1218/dublane-sx-privacy/releases/download/v1.1.8/Dublane-1.1.8.dmg">Download for macOS</a>
+      <a class="btn btn--ghost" href="pricing.html">See pricing</a>
+    </div>
+    <p class="dl-meta">1.1.8 &middot; 264 MiB &middot; macOS 13+ &middot; Apple Silicon &middot; 5 free exports</p>
+    <p class="hint"><a href="#download">Other platforms and SHA-256</a> &middot; <a href="https://github.com/wallace-sh-1218/dublane-sx-privacy/releases/tag/v1.1.8">Release notes</a></p>
     <ul class="badges">
-      <li>macOS 13+ · Apple Silicon</li>
       <li>On-device AI</li>
       <li>No sign-up</li>
       <li>Data Not Collected</li>
     </ul>
-    <div class="cta-row">
-      <a class="btn" href="pricing.html">See pricing</a>
-      <a class="btn btn--ghost" href="help/">Read the user guide</a>
+  </section>
+
+  <section class="block" id="screens">
+    <h2>See it in action</h2>
+    <p class="sub">One window, four steps: analyse, review, fine-tune, export.</p>
+    <div class="shots" data-carousel>
+      <div class="shots-track" role="group" aria-roledescription="carousel" aria-label="Dublane screenshots" tabindex="0">
+        <figure class="shot">
+          <img src="assets/shots/en-main.webp" width="1400" height="1094" alt="Dublane editor showing the subtitle list, video preview and timeline" fetchpriority="high" decoding="async">
+          <figcaption><b>Review every subtitle and its timing</b><span>Edit text and timings in place; the waveform follows the playhead.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/shots/en-analysis.webp" width="1400" height="1094" alt="Dublane analysis dialog running audio extraction, speech detection, recognition and translation" loading="lazy" decoding="async">
+          <figcaption><b>Four-step analysis</b><span>Extract audio, split speech, recognise it, then translate — all on this Mac.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/shots/en-editor.webp" width="1400" height="1094" alt="Dublane segment editor with voice waveform, text and voice controls" loading="lazy" decoding="async">
+          <figcaption><b>Fine-tune each line</b><span>Adjust voice, pace and silence per segment, then preview the mix.</span></figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="assets/shots/en-export.webp" width="1400" height="1094" alt="Dublane export dialog choosing video, audio or subtitles" loading="lazy" decoding="async">
+          <figcaption><b>Export video, audio or subtitles</b><span>Keep the original picture and write the new track to disk.</span></figcaption>
+        </figure>
+      </div>
+      <div class="shots-bar">
+        <button class="shots-btn" type="button" data-shot-prev aria-label="Previous screenshot">&larr;</button>
+        <div class="shots-dots">
+          <button type="button" class="on" data-shot-to="0" aria-label="Screenshot 1" aria-current="true"></button>
+          <button type="button" data-shot-to="1" aria-label="Screenshot 2"></button>
+          <button type="button" data-shot-to="2" aria-label="Screenshot 3"></button>
+          <button type="button" data-shot-to="3" aria-label="Screenshot 4"></button>
+        </div>
+        <button class="shots-btn" type="button" data-shot-next aria-label="Next screenshot">&rarr;</button>
+      </div>
     </div>
-    <p class="hint">5 free exports included. No subscription, no auto-renewal.</p>
   </section>
 
   <section class="block" id="features">
     <h2>What it does</h2>
-    <p class="sub">A complete dubbing workflow in one window — 从识别、翻译到重新配音，全部在本机完成。</p>
+    <p class="sub">The whole dubbing workflow, on your own machine.</p>
     <div class="grid">
       <article class="card">
         <h3>Speech recognition</h3>
-        <p>Whisper (via whisper.cpp) transcribes speech into timed subtitle segments you can edit.</p>
+        <p>Turns speech into timed subtitle segments you can edit.</p>
       </article>
       <article class="card">
         <h3>Translation</h3>
-        <p>Google TranslateGemma translates subtitles and scripts locally, so the text never leaves your Mac.</p>
+        <p>Translates the subtitles in place; the text never leaves your Mac.</p>
       </article>
       <article class="card">
         <h3>Vocal separation</h3>
-        <p>Meta Demucs splits dialogue from music and effects, so the new voice sits on top of the original mix.</p>
+        <p>Splits dialogue from music and effects, so the new voice sits cleanly on top.</p>
       </article>
       <article class="card">
         <h3>Voice synthesis</h3>
-        <p>VoxCPM2 generates the new speech track, and can clone a voice from a sample you have the rights to use.</p>
+        <p>Builds the new speech track, and can clone a voice you have the rights to use.</p>
       </article>
       <article class="card">
         <h3>Timeline editing</h3>
-        <p>Review every segment, adjust timing, lock a track, and preview the mix before you export.</p>
+        <p>Check every segment, adjust timing, lock a track, preview the mix.</p>
       </article>
       <article class="card">
         <h3>Export</h3>
-        <p>Write the finished video or audio to a file on disk, with the original video and the new audio combined.</p>
+        <p>Writes video, audio or subtitles to disk, keeping the original picture.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="block" id="how">
+    <h2>How it works</h2>
+    <p class="sub">No account, nothing to configure before the first run.</p>
+    <div class="grid">
+      <article class="card">
+        <h3>1. Import a video</h3>
+        <p>Add a file you already own. The first run downloads the speech and voice models it needs.</p>
+      </article>
+      <article class="card">
+        <h3>2. Review and edit</h3>
+        <p>Check the transcript, adjust the translation and tune each voice segment.</p>
+      </article>
+      <article class="card">
+        <h3>3. Export</h3>
+        <p>Write the dubbed video, the audio track or the subtitles to disk.</p>
       </article>
     </div>
   </section>
 
   <section class="block" id="privacy">
     <h2>Your media stays on your Mac</h2>
-    <p class="sub">Dublane has no user accounts and no content server.</p>
+    <p class="sub">No user accounts, no content server, no tracking.</p>
     <div class="card">
       <p>
         Videos, audio, transcripts, translations and generated speech are processed and stored
-        only in the app's sandbox on your Mac. Dublane contains no advertising, analytics or
-        tracking SDKs, and its App Store privacy label is <strong>Data Not Collected</strong>.
-        The only network requests are optional model downloads, Apple's StoreKit for the App Store
-        edition, and the payment bridge for the direct-download edition.
+        only in the app's sandbox. The only network requests are optional model downloads,
+        Apple's StoreKit for the App Store edition, and the payment bridge for the direct download.
         <a href="privacy.html">Read the full privacy policy</a>.
       </p>
-    </div>
-  </section>
-
-  <section class="block" id="pricing">
-    <h2>Pricing</h2>
-    <p class="sub">
-      One-time purchases for the direct-download (DMG) edition. Prices are shown in Chinese yuan
-      and US dollars; you are charged in the currency of the country your payment method is
-      registered in.
-    </p>
-    <div class="plans">
-      <article class="plan">
-        <h3>Free</h3>
-        <p class="price">¥0 <small>/ $0</small></p>
-        <p class="alt">Try the whole workflow</p>
-        <ul>
-          <li>5 video or audio exports</li>
-          <li>All editing, translation and dubbing features</li>
-          <li>No account, no time limit</li>
-        </ul>
-        <p class="foot">Included with every install.</p>
-      </article>
-
-      <article class="plan plan--featured">
-        <h3>30 more exports</h3>
-        <p class="price">¥9.90 <small>/ US$1.90</small></p>
-        <p class="alt">One-time payment</p>
-        <ul>
-          <li>Adds 30 exports to this Mac</li>
-          <li>Credits never expire</li>
-          <li>Buy again whenever you run out</li>
-        </ul>
-        <p class="foot">One-time purchase. Not a subscription.</p>
-      </article>
-
-      <article class="plan">
-        <h3>Unlimited</h3>
-        <p class="price">¥29.90 <small>/ US$4.99</small></p>
-        <p class="alt">One-time payment</p>
-        <ul>
-          <li>Unlimited exports on this Mac</li>
-          <li>No per-video limit</li>
-          <li>Best value if you publish regularly</li>
-        </ul>
-        <p class="foot">One-time purchase. Not a subscription.</p>
-      </article>
-    </div>
-    <p class="hint">
-      Prices for the <strong>direct-download edition</strong>, processed by Waffo Pancake.
-      The <strong>Mac App Store edition</strong> sells the same unlimited unlock through Apple
-      In-App Purchase; its price is set by Apple's App Store price tiers and appears in the app.
-    </p>
-  </section>
-
-  <section class="block" id="buying">
-    <h2>How buying works</h2>
-    <p class="sub">No account is created, and nothing renews automatically.</p>
-    <div class="grid">
-      <article class="card">
-        <h3>1. Export until the free limit</h3>
-        <p>The first 5 exports are free. On the sixth, Dublane shows the purchase window.</p>
-      </article>
-      <article class="card">
-        <h3>2. Pay in your browser</h3>
-        <p>Choose a pack and pay with Alipay, WeChat Pay or a bank card on the Waffo Pancake checkout page.</p>
-      </article>
-      <article class="card">
-        <h3>3. Unlock automatically</h3>
-        <p>Dublane polls for the order and unlocks the exports on the same Mac. There is no code to copy.</p>
-      </article>
-    </div>
-    <div class="table-wrap" style="margin-top:16px">
-      <table class="plain">
-        <tr>
-          <th>Item</th>
-          <td>30 exports · ¥9.90 / US$1.90 &nbsp;|&nbsp; Unlimited · ¥29.90 / US$4.99</td>
-        </tr>
-        <tr>
-          <th>Billing</th>
-          <td>One-time payment. No subscription, no recurring charge, no automatic renewal.</td>
-        </tr>
-        <tr>
-          <th>Delivery</th>
-          <td>Unlocked in the app for the Mac that made the purchase. Order status can be refreshed at any time from the purchase window.</td>
-        </tr>
-        <tr>
-          <th>Refunds</th>
-          <td>See the <a href="refund.html">Refund Policy</a>. Purchases made in the Mac App Store are refunded by Apple.</td>
-        </tr>
-        <tr>
-          <th>Terms</th>
-          <td><a href="terms.html">Terms of Service</a> · <a href="aup.html">Acceptable Use Policy</a> · <a href="privacy.html">Privacy Policy</a></td>
-        </tr>
-      </table>
-    </div>
-  </section>
-
-  <section class="block" id="ai">
-    <h2>AI-generated content</h2>
-    <p class="sub">What Dublane produces, and how it must be disclosed.</p>
-    <div class="card">
-      <p>Transcription, translation and speech synthesis are performed by machine-learning models, so output is probabilistic and may be wrong. <strong>Review every export before publishing.</strong></p>
-      <p>Dubbed audio is AI-generated. Do not present it as an authentic recording of the original speaker. Where viewers could be misled, disclose that the audio was translated or dubbed with AI. The <a href="aup.html">Acceptable Use Policy</a> explains the rules for using another person's voice and lists the models Dublane uses.</p>
-    </div>
-  </section>
-
-  <section class="block" id="requirements">
-    <h2>System requirements</h2>
-    <div class="table-wrap">
-      <table class="plain">
-        <tr><th>macOS</th><td>13.0 (Ventura) or later</td></tr>
-        <tr><th>Hardware</th><td>Apple Silicon (M1 or newer)</td></tr>
-        <tr><th>Disk space</th><td>The app is about 280 MB. The optional speech, translation and dubbing models add several GB and are downloaded on first use from System Check.</td></tr>
-        <tr><th>Offline use</th><td>After the models are downloaded, recognition, translation and dubbing run without a network connection.</td></tr>
-      </table>
+      <ul class="ticks">
+        <li>No account and no upload step</li>
+        <li>No advertising, analytics or tracking SDKs</li>
+        <li>App Store privacy label: Data Not Collected</li>
+      </ul>
+      <p class="hint">
+        Recognition, translation and dubbing use machine-learning models, so output can be wrong.
+        Review every export before publishing. Dubbed audio is AI-generated; do not present it as
+        an authentic recording of the original speaker. <a href="aup.html">Acceptable Use Policy</a>.
+      </p>
     </div>
   </section>
 
   <section class="block" id="download">
     <h2>Download</h2>
-    <p class="sub">Two editions, same app, different purchase channel.</p>
-    <div class="grid">
-      <article class="card">
-        <h3>Mac App Store</h3>
-        <p>Submitted to Apple and awaiting review. Purchases will go through Apple In-App Purchase and can be restored on any Mac signed in with the same Apple ID.</p>
-        <p class="hint" style="margin-top:10px">This page will link to the App Store product page as soon as the listing is live.</p>
+    <p class="sub">Five free exports, then a one-time pack. No subscription.</p>
+
+    <div class="price-strip">
+      <div><span class="price">¥9.90</span><span class="alt">/ US$1.90</span><span class="what">30 exports</span></div>
+      <div><span class="price">¥29.90</span><span class="alt">/ US$4.99</span><span class="what">Unlimited</span></div>
+      <a href="pricing.html">Compare plans &rarr;</a>
+    </div>
+
+    <div class="grid dl-grid">
+      <article class="card dl-card dl-card--primary">
+        <h3>macOS</h3>
+        <p class="dl-sub">Apple Silicon &middot; macOS 13 or later</p>
+        <p class="dl-btn"><a class="btn" href="https://github.com/wallace-sh-1218/dublane-sx-privacy/releases/download/v1.1.8/Dublane-1.1.8.dmg">Download 1.1.8 (DMG)</a></p>
+        <dl class="spec">
+          <div><dt>Version</dt><dd>1.1.8 (build 22)</dd></div>
+          <div><dt>Size</dt><dd>277,051,149 bytes (264 MiB)</dd></div>
+          <div><dt>Signature</dt><dd>Developer ID, notarized by Apple</dd></div>
+          <div><dt>SHA-256</dt><dd><code class="sha">5f7d65c263f1191c2b8786a14b401bc4d9ec9e550fa8f74168200336c8fe80b7</code></dd></div>
+        </dl>
+        <p class="hint">
+          Slow from mainland China? GitHub is throttled there.
+          <a href="mailto:xmediaframework@163.com?subject=Dublane%20DMG%20mirror">Email us for a mirror</a>.
+        </p>
       </article>
-      <article class="card">
-        <h3>Direct download (DMG)</h3>
-        <p>A Developer ID signed and notarized build, sold through Waffo Pancake with Alipay or WeChat Pay. Request the current DMG by email and we will send the download link.</p>
-        <p style="margin-top:10px"><a class="btn btn--ghost" href="mailto:xmediaframework@163.com?subject=Dublane%20DMG%20download">Email for the DMG</a></p>
+
+      <article class="card dl-card dl-card--muted">
+        <h3>Windows</h3>
+        <p class="dl-sub">x64 &middot; in development</p>
+        <p class="dl-btn"><span class="btn btn--disabled" aria-disabled="true">Coming soon</span></p>
+        <p class="hint">
+          Want to know when it ships?
+          <a href="mailto:xmediaframework@163.com?subject=Notify%20me%20about%20Dublane%20for%20Windows">Email us</a>.
+        </p>
+      </article>
+
+      <article class="card dl-card dl-card--muted">
+        <h3>Mac App Store</h3>
+        <p class="dl-sub">Same app, Apple In-App Purchase</p>
+        <p class="dl-btn"><span class="btn btn--disabled" aria-disabled="true">In review</span></p>
+        <p class="hint">This page will link to the App Store listing as soon as it is live.</p>
       </article>
     </div>
+
+    <p class="hint">
+      Direct-download purchases are processed by Waffo Pancake (Alipay, WeChat Pay or bank card)
+      and unlock in the app automatically. The App Store edition uses Apple In-App Purchase;
+      its price is set by Apple's price tiers.
+    </p>
   </section>
 
   <section class="block" id="faq">
     <h2>FAQ</h2>
-    <p class="sub">The questions we get most often about privacy, quality and licensing.</p>
     <div class="faq">
-      <details>
-        <summary>Does my video leave my Mac?</summary>
-        <p>
-          No. Speech recognition, translation, vocal separation and voice synthesis run on your
-          machine. There is no upload step and no account. The app only contacts the network when
-          you choose to buy an export pack or ask for support.
-        </p>
-      </details>
-      <details>
-        <summary>How good is the dubbing?</summary>
-        <p>
-          Dublane keeps the original picture and rebuilds the audio: subtitles, translation and
-          optional voice-over. Quality depends on the source audio, the chosen voice and how much
-          you edit the timeline. Every export can be previewed before you keep it.
-        </p>
-      </details>
-      <details>
-        <summary>What do the free exports include, and what happens after that?</summary>
-        <p>
-          The first five exports are free. After that you can buy a pack of 30 exports or an
-          unlimited licence. App Store builds use Apple In-App Purchase; the direct DMG uses
-          Waffo. See <a href="pricing.html">pricing</a> for the current options.
-        </p>
-      </details>
-      <details>
-        <summary>Where can I read the technical research behind Dublane?</summary>
-        <p>
-          We publish on-device benchmarks and model evaluations in the
-          <a href="reports/en/">technical reports</a>: TTS quality and memory, the audio.cpp
-          runtime, and our memory-strategy series. The Chinese originals are at
-          <a href="reports/">reports/</a>.
-        </p>
-      </details>
+    <details>
+      <summary>Does my video leave my Mac?</summary>
+      <p>
+        No. Speech recognition, translation, vocal separation and voice synthesis run on your
+        machine. There is no upload step and no account. The app only contacts the network to
+        download models, to complete a purchase, or when you ask for support.
+      </p>
+    </details>
+    <details>
+      <summary>Which build should I download?</summary>
+      <p>
+        Both editions contain the same app. The DMG is sold directly and can be paid with Alipay
+        or WeChat Pay; the Mac App Store edition uses Apple In-App Purchase. Choose whichever
+        payment route you prefer — licences do not transfer between the two.
+      </p>
+    </details>
+    <details>
+      <summary>Is the DMG notarized, and how do I check it?</summary>
+      <p>
+        Yes. The DMG is signed with a Developer ID certificate and notarized by Apple, so it opens
+        without a security warning. To verify the download, run
+        <code>shasum -a 256 Dublane-1.1.8.dmg</code> and compare the result with the SHA-256 above.
+      </p>
+    </details>
+    <details>
+      <summary>What do the free exports include?</summary>
+      <p>
+        The first five exports are free and include every feature: all editing, translation and
+        dubbing tools. After that you can buy a pack of 30 exports or an unlimited licence.
+        Credits are one-time purchases and never expire.
+      </p>
+    </details>
     </div>
   </section>
 
   <section class="block" id="support">
     <h2>Support</h2>
-    <p class="sub">Questions, licence issues or privacy requests.</p>
     <div class="card">
       <p>
         Email <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a> — we aim to
-        reply within 30 days, and usually much sooner. Purchase and order questions: include the
-        email address or order number shown on your Waffo receipt.
-        Abuse reports: see the <a href="aup.html">Acceptable Use Policy</a>.
+        reply within 30 days, and usually much sooner. For purchase questions, include the email
+        address or order number shown on your Waffo receipt. Abuse reports: see the
+        <a href="aup.html">Acceptable Use Policy</a>.
       </p>
     </div>
   </section>
@@ -286,10 +269,12 @@
       <a href="refund.html">Refund Policy</a>
       <a href="aup.html">Acceptable Use</a>
       <a href="help/">User guide</a>
+      <a href="zh/" lang="zh-CN">中文</a>
     </div>
     <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
     <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
   </footer>
 </main>
+<script src="assets/home.js" defer></script>
 </body>
 </html>
