@@ -1,8 +1,10 @@
-# dublane.pages.dev
+# dublane.com
 
 Public site for the Dublane macOS app. Cloudflare Pages builds this repository
-and serves it from `dublane.pages.dev`; the same files are also published on
-GitHub Pages under `/dublane-sx-privacy/`.
+and serves it from `dublane.com` (`www` 301s to the apex); the same files are
+also published on GitHub Pages under `/dublane-sx-privacy/`.
+`dublane.pages.dev` still resolves to the same deployment and is kept as a
+fallback origin.
 
 ## Layout
 
@@ -40,10 +42,11 @@ scripts/build-cloudflare.sh          # writes dist/ and fails on a broken link
 python3 -m http.server -d dist 8899  # preview at http://127.0.0.1:8899/
 ```
 
-`SITE_ORIGIN` overrides the origin used in absolute links; it defaults to
-`dublane.pages.dev`, or to the current Pages deployment when run on Cloudflare.
-`robots.txt` and `sitemap.xml` are generated from that origin, so they follow a
-custom domain without edits.
+`SITE_ORIGIN` overrides the origin used in absolute links. Any `*.pages.dev`
+origin (including the Cloudflare build default) is normalized to
+`https://dublane.com`, which is also what `robots.txt` and `sitemap.xml` are
+generated from, so both custom domains and `pages.dev` previews emit canonical
+links for the primary domain.
 
 ## Editing rules
 
