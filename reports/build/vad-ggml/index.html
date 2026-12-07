@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAD 换引擎：PyTorch → ggml · Dublane</title>
+<meta name="description" content="把 381 MB 的 PyTorch VAD 换成 0.9 MB 的 ggml Silero：真实音频分段对比、边界偏差数据，以及 DMG 从 273 MB 降到 79 MB 的实测。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/build/vad-ggml/">
+<link rel="icon" href="../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/build/vad-ggml/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/build/vad-ggml/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/build/vad-ggml/">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../">首页</a>
+      <a href="../../../pricing.html">价格</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../../#support">支持</a>
+      <a href="../../" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a class="" href="../../en/build/vad-ggml/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">首页</a><span class="sep">/</span><a href="../../">技术调研</a><span class="sep">/</span><a href="../">包体与 VAD</a><span class="sep">/</span><span aria-current="page">VAD 换引擎</span></nav>
+
+  <section class="hero report-hero">
+    <h1>VAD 换引擎：PyTorch → ggml</h1>
+    <p class="lede">包里的语音活动检测曾占 381 MB——仅 <code>libtorch_cpu.dylib</code> 就有 362 MB。改用 whisper.cpp 已内嵌的 Silero VAD 后，这一项变成 0.9 MB。下面是分段结果的实际对比。</p>
+    <ul class="tags"><li class="tag tag--accent">Silero VAD v6.2.0</li><li class="tag">whisper.cpp · ggml</li><li class="tag">DMG 273 → 79 MB</li><li class="tag">Apple M3</li></ul>
+  </section>
+
+  <section class="block">
+    <h2>问题</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>包内资源</th><th>大小</th><th>说明</th></tr>
+      <tr><td><code>vad/examples/c++/</code></td><td class="num">381 MB</td><td class="muted">PyTorch 运行时闭包，90+ 个 Homebrew dylib</td></tr>
+      <tr><td><code>libtorch_cpu.dylib</code></td><td class="num">362 MB</td><td class="muted">单个文件，压缩后仍占 DMG 的 ~30%</td></tr>
+      <tr><td><code>silero_vad.jit</code></td><td class="num">2.27 MB</td><td class="muted">TorchScript 权重，版本 <code>VADr_v6_10_25_noths_re</code></td></tr>
+    </table></div>
+    <p class="hint">DMG 当时 273.4 MB，VAD 一项就占压缩后的三分之一。</p>
+  </section>
+
+  <section class="block">
+    <h2>替换方案</h2>
+    <p>whisper.cpp 的 <code>libwhisper</code> 已经导出 <code>whisper_vad_*</code> 接口，而语音识别本来就要加载这个库。于是新写一个 ~36 KB 的 <code>vad-cli</code>，复用同一套运行库，只额外带 885 KB 的 Silero ggml 权重。</p>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th></th><th>旧</th><th>新</th></tr>
+      <tr><td>权重</td><td><code>silero_vad.jit</code> · 2.27 MB</td><td><code>ggml-silero-v6.2.0.bin</code> · 885,098 B</td></tr>
+      <tr><td>模型版本</td><td>VADr_v6_10_25_noths_re（v6.1）</td><td>Silero VAD v6.2.0</td></tr>
+      <tr><td>运行时</td><td>libtorch 闭包 · 381 MB</td><td>复用 <code>libwhisper</code> / <code>libggml</code> · 0</td></tr>
+      <tr><td>可执行文件</td><td><code>silero</code> · 384 KB</td><td><code>vad-cli</code> · 36 KB</td></tr>
+      <tr><td>分段参数</td><td>threshold 0.5 / 250 ms / 100 ms / pad 30 ms</td><td>同左（<code>whisper_vad_default_params()</code>）</td></tr>
+    </table></div>
+    <p class="hint">两个版本同代（v6.1 → v6.2），不是跨大版本升级——这一点在开始验证前先确认过。</p>
+  </section>
+
+  <section class="block">
+    <h2>怎么验证</h2>
+    <div class="glossary">
+      <div><dt>输入</dt><dd>App 已有的真实工程 <code>audio.wav</code>（16 kHz 单声道 PCM16），不是合成音频。</dd></div>
+      <div><dt>基线</dt><dd>每个工程的 <code>segments.json</code>——旧引擎跑出来的分段，已被后续流程使用。</dd></div>
+      <div><dt>新引擎</dt><dd>直接 <code>dlopen</code> App 自带的 <code>libwhisper.1.dylib</code>，用同一组参数调用 <code>whisper_vad_segments_from_samples()</code>。</dd></div>
+      <div><dt>筛选</dt><dd>只取未被人工编辑过的时间线；合并/拆分过的工程不能当基线（下文单独说明）。</dd></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>结果</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>工程</th><th>时长</th><th>段数（旧 → 新）</th><th>起点最大偏差</th><th>终点最大偏差</th></tr>
+      <tr><td>0c17d312</td><td class="num">12.1 s</td><td class="num">2 → 2</td><td class="num">4 ms</td><td class="num">2 ms</td></tr>
+      <tr><td>31c7f168</td><td class="num">10.0 s</td><td class="num">2 → 2</td><td class="num">4 ms</td><td class="num">2 ms</td></tr>
+      <tr><td>d1ddf45b</td><td class="num">12.1 s</td><td class="num">2 → 2</td><td class="num">4 ms</td><td class="num">2 ms</td></tr>
+      <tr><td>3d00e576</td><td class="num">30.0 s</td><td class="num">6 → 6</td><td class="num">4 ms</td><td class="num">4 ms</td></tr>
+      <tr><td>76ca367d</td><td class="num">30.0 s</td><td class="num">6 → 6</td><td class="num">4 ms</td><td class="num">4 ms</td></tr>
+      <tr><td>7068aec1</td><td class="num">30.0 s</td><td class="num">10 → 10</td><td class="num">226 ms*</td><td class="num">62 ms</td></tr>
+    </table></div>
+    <div class="callout callout--ok"><b>结论：同代升级，边界基本重合。</b>6 个未编辑样本中 5 个的最大偏差是 4 ms（毫秒取整级别），段数完全一致。唯一真实差异出现在 30 s 样本的<b>第一段起点</b>：旧 0.834 s → 新 1.060 s（+226 ms），其余 9 段仍在 4 ms 内；该样本总语音时长 18.584 s → 18.410 s（−0.9%）。</div>
+
+    <h3>同一段 30 s 音频的分段</h3>
+    <figure style="margin:16px 0 8px">
+      <svg viewBox="0 0 720 200" width="100%" role="img" aria-label="同一段 30 秒音频的旧/新 VAD 分段对比" style="max-width:100%;height:auto">
+        <text x="0" y="12" font-size="12" fill="currentColor" opacity="0.7">同一段 30 s 音频：上=旧（TorchScript v6.1），下=新（ggml v6.2.0）</text>
+        <line x1="56.0" y1="22" x2="56.0" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="56.0" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">0s</text>
+        <line x1="164.7" y1="22" x2="164.7" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="164.7" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">5s</text>
+        <line x1="273.3" y1="22" x2="273.3" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="273.3" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">10s</text>
+        <line x1="382.0" y1="22" x2="382.0" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="382.0" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">15s</text>
+        <line x1="490.7" y1="22" x2="490.7" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="490.7" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">20s</text>
+        <line x1="599.3" y1="22" x2="599.3" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="599.3" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">25s</text>
+        <line x1="708.0" y1="22" x2="708.0" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="708.0" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">30s</text>
+        <text x="0" y="60" font-size="11" fill="currentColor">旧</text>
+        <text x="0" y="110" font-size="11" fill="currentColor">新</text>
+        <rect x="74.1" y="44" width="74.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="162.4" y="44" width="25.6" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="201.4" y="44" width="27.7" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="262.6" y="44" width="17.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="292.5" y="44" width="31.2" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="337.7" y="44" width="70.9" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="413.5" y="44" width="33.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="510.9" y="44" width="7.6" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="537.3" y="44" width="65.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="618.7" y="44" width="50.7" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="79.0" y="96" width="69.3" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="162.5" y="96" width="25.6" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="201.4" y="96" width="27.8" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="262.7" y="96" width="17.2" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="292.5" y="96" width="31.3" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="337.7" y="96" width="70.9" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="413.5" y="96" width="33.3" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="510.9" y="96" width="8.9" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="537.4" y="96" width="65.2" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="618.7" y="96" width="50.6" height="16" rx="2" fill="#0ea5e9"/>
+        <line x1="74.1" y1="34" x2="74.1" y2="150" stroke="#f59e0b" stroke-dasharray="3 3"/>
+        <line x1="79.0" y1="34" x2="79.0" y2="150" stroke="#f59e0b" stroke-dasharray="3 3"/>
+        <text x="85.0" y="30" font-size="10" fill="#b45309">首段起点 +226 ms</text>
+      </svg>
+      <figcaption class="hint">10 段中有 9 段几乎完全重合；橙色虚线标出唯一的起点差异。</figcaption>
+    </figure>
+  </section>
+
+  <section class="block">
+    <h2>局限</h2>
+    <div class="callout"><b>* 基线不是裸引擎输出。</b><code>segments.json</code> 是成品时间线，用户合并/拆分过的工程不能用来比较——这类工程里旧 61 段、新 48 段，差异来自人工编辑而不是引擎。旧二进制带沙盒签名，在 App 之外直接运行会以 <code>SIGTRAP</code> 退出，所以也没法对任意音频做「裸 A/B」。因此结论只覆盖未经编辑的 6 个样本，长音频仍以发布前的 App 内复测为准。</div>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>验收项</th><th>标准</th></tr>
+      <tr><td>段数</td><td class="num">差 ≤ 5%</td></tr>
+      <tr><td>每段起止</td><td class="num">偏差 ≤ 100 ms</td></tr>
+      <tr><td>首段起音</td><td class="num">单独检查（当前 +226 ms）</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>包体收益</h2>
+    <p>同一套 1.1.9 代码，只改变打包内容：VAD 换 ggml、demucs 权重改为按需下载。DMG 从 273.4 MB 降到 78.7 MB。</p>
+    <figure style="margin:16px 0 8px">
+      <svg viewBox="0 0 720 210" width="100%" role="img" aria-label="DMG 体积对比：273.4 MB 降到 78.7 MB" style="max-width:100%;height:auto">
+<text x="0" y="14" font-size="13" fill="currentColor" opacity="0.7">DMG 体积（MB，越小越好）</text>
+<text x="0" y="48" font-size="12" fill="currentColor">1.1.8 · UDZO · 未瘦身</text>
+<rect x="150" y="34" width="446.6" height="20" rx="3" fill="#94a3b8"/>
+<text x="604.6" y="49" font-size="12" font-weight="600" fill="currentColor">273.4 MB</text>
+<text x="0" y="88" font-size="12" fill="currentColor">1.1.8 · ULFO · 未瘦身</text>
+<rect x="150" y="74" width="367.7" height="20" rx="3" fill="#cbd5e1"/>
+<text x="525.7" y="89" font-size="12" font-weight="600" fill="currentColor">225.1 MB</text>
+<text x="0" y="128" font-size="12" fill="currentColor">1.1.9 · UDZO · 瘦身</text>
+<rect x="150" y="114" width="137.0" height="20" rx="3" fill="#38bdf8"/>
+<text x="295.0" y="129" font-size="12" font-weight="600" fill="currentColor">83.9 MB</text>
+<text x="0" y="168" font-size="12" fill="currentColor">1.1.9 · ULFO · 瘦身</text>
+<rect x="150" y="154" width="128.5" height="20" rx="3" fill="#0ea5e9"/>
+<text x="286.5" y="169" font-size="12" font-weight="600" fill="currentColor">78.7 MB</text>
+<line x1="150" y1="24" x2="150" y2="196" stroke="currentColor" stroke-opacity="0.25"/>
+</svg>
+    </figure>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>版本</th><th>DMG</th><th>压缩</th></tr>
+      <tr><td>1.1.8</td><td class="num">273,390,724 B</td><td class="muted">UDZO</td></tr>
+      <tr><td>1.1.9 · 瘦身</td><td class="num">83,869,226 B</td><td class="muted">UDZO（对照）</td></tr>
+      <tr><td>1.1.9 · 瘦身</td><td class="num">78,695,580 B</td><td class="muted">ULFO（采用）</td></tr>
+    </table></div>
+    <p class="hint">ULFO（lzfse）只比 UDZO 小约 5 MB——收益主要来自删掉 libtorch 和权重，而不是压缩算法。若公证环节出现兼容问题，<code>DMG_FORMAT=UDZO</code> 可一键回退，仍在 100 MB 以内。</p>
+  </section>
+
+  <section class="block">
+    <h2>实现</h2>
+    <dl class="glossary">
+      <div><dt><code>scripts/build_vad_cli.sh</code></dt><dd>链接 <code>libwhisper</code> 编译 <code>vad-cli</code>，校验权重 SHA-256，并用「无参数打印 Usage」自检。</dd></div>
+      <div><dt><code>lib/services/vad_service.dart</code></dt><dd>同时支持两种布局：新包走 <code>whisper/vad-cli</code>，App Store 包继续回退到 <code>vad/examples/c++/silero</code>。</dd></div>
+      <div><dt><code>DUBLANE_TRIM_WEIGHTS=1</code></dt><dd>只对 DMG 构建生效；商店包不设置，仍内嵌 libtorch 与 demucs 权重。</dd></div>
+    </dl>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../">首页</a>
+      <a href="../../../pricing.html">价格</a>
+      <a href="../../../privacy.html">Privacy</a>
+      <a href="../../../terms.html">Terms</a>
+      <a href="../../../refund.html">Refunds</a>
+      <a href="../../../aup.html">Acceptable use</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

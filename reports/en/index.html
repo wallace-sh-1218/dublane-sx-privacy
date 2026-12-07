@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Technical reports · Dublane</title>
-<meta name="description" content="On-device model evaluations from Dublane: TTS quality and memory, audio.cpp inference, and macOS memory strategy.">
+<meta name="description" content="On-device evaluations from Dublane: TTS quality and memory, audio.cpp inference, macOS memory strategy, bundle size and the VAD engine.">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://dublane.pages.dev/reports/en/">
 <link rel="icon" href="../../assets/brand/icon.png">
@@ -31,7 +31,7 @@
 
   <section class="hero">
     <h1>Technical reports</h1>
-    <p class="lede">Dublane runs speech recognition, translation and speech synthesis on-device. These notes document how we chose the models, how we measured memory, and which findings shipped.</p>
+    <p class="lede">Dublane runs speech recognition, translation and speech synthesis on-device. These notes document how we chose the models, how we measured memory, how we kept the download small, and which findings shipped.</p>
     <p class="meta">Updated Dec 2026</p>
   </section>
 
@@ -45,6 +45,11 @@
       <a class="card zone-card" href="memory/">
         <h3>Memory strategy <span class="count">3 articles</span></h3>
         <p>TTS, translation and ASR memory: RSS / footprint / wired, and mutual exclusion of services.</p>
+        <div class="more">Open section</div>
+      </a>
+      <a class="card zone-card" href="build/">
+        <h3>Build &amp; VAD <span class="count">1 report</span></h3>
+        <p>A 381 MB PyTorch VAD replaced by 0.9 MB of ggml Silero: real-audio segment comparison, DMG 273 → 79 MB.</p>
         <div class="more">Open section</div>
       </a>
     </div>

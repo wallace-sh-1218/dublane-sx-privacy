@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>包体与 VAD 技术调研 · Dublane</title>
+<meta name="description" content="把 PyTorch VAD 换成 ggml Silero 的实测：分段边界对比，以及 DMG 从 273 MB 降到 79 MB。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/build/">
+<link rel="icon" href="../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/build/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/build/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/build/">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../">首页</a>
+      <a href="../../pricing.html">价格</a>
+      <a href="../../help/">使用指南</a>
+      <a href="../../#support">支持</a>
+      <a href="../" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a class="" href="../en/build/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../">首页</a><span class="sep">/</span><a href="../">技术调研</a><span class="sep">/</span><span aria-current="page">包体与 VAD</span></nav>
+
+  <section class="hero report-hero">
+    <h1>包体与 VAD 技术调研</h1>
+    <p class="lede">发行包有一半体积来自两个「重资产」：PyTorch 版 VAD 和 demucs 权重。这里记录替换前后的实测数据，以及分段结果是否真的等价。</p>
+    <ul class="tags"><li class="tag tag--accent">Silero VAD v6.2.0</li><li class="tag">whisper.cpp · ggml</li><li class="tag">DMG 273 → 79 MB</li><li class="tag">Apple M3</li></ul>
+  </section>
+
+  <section class="block">
+    <div class="grid"><a class="card zone-card" href="vad-ggml/"><h3>VAD 换引擎：PyTorch → ggml <span class="count">6 个样本</span></h3><p>381 MB 的 PyTorch 闭包换成 0.9 MB 的 ggml Silero：同代权重、真实音频分段对比、唯一的 226 ms 起音差异，以及 DMG 体积实测。</p><div class="more">阅读报告</div></a></div>
+  </section>
+
+  <section class="block">
+    <h2>一眼看完</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>指标</th><th>旧</th><th>新</th></tr>
+      <tr><td>VAD 运行时</td><td class="num">381 MB</td><td class="num">0.9 MB</td></tr>
+      <tr><td>分段边界偏差</td><td class="muted">基线</td><td class="num">≤ 4 ms（6 例中 5 例）</td></tr>
+      <tr><td>DMG（1.1.9）</td><td class="num">273.4 MB</td><td class="num">78.7 MB</td></tr>
+    </table></div>
+    <p class="hint">体积数据来自本机打包实测（Apple M3 / macOS 26 / Xcode 26）；UDZO 与 ULFO 两种压缩都有记录。</p>
+  </section>
+
+  <p><a class="btn" href="vad-ggml/">阅读报告</a></p>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../">首页</a>
+      <a href="../../pricing.html">价格</a>
+      <a href="../../privacy.html">Privacy</a>
+      <a href="../../terms.html">Terms</a>
+      <a href="../../refund.html">Refunds</a>
+      <a href="../../aup.html">Acceptable use</a>
+      <a href="../../help/">使用指南</a>
+      <a href="../">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>技术调研 · Dublane</title>
-<meta name="description" content="Dublane 的端上模型评测：TTS 音质与内存、audio.cpp 推理，以及 macOS 内存策略。">
+<meta name="description" content="Dublane 的端上模型评测：TTS 音质与内存、audio.cpp 推理、macOS 内存策略，以及包体与 VAD 引擎实测。">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://dublane.pages.dev/reports/">
 <link rel="icon" href="../assets/brand/icon.png">
@@ -31,7 +31,7 @@
 
   <section class="hero">
     <h1>技术调研</h1>
-    <p class="lede">Dublane 在端上跑语音识别、翻译和语音合成。这里记录我们怎么选模型、怎么量内存，以及哪些结论最后进了产品。</p>
+    <p class="lede">Dublane 在端上跑语音识别、翻译和语音合成。这里记录我们怎么选模型、怎么量内存、怎么控制发行包体积，以及哪些结论最后进了产品。</p>
     <p class="meta">更新于 2026-12</p>
   </section>
 
@@ -45,6 +45,11 @@
       <a class="card zone-card" href="memory/">
         <h3>内存策略专区 <span class="count">3 篇</span></h3>
         <p>TTS、翻译模型、ASR 的内存测量与优化：RSS / footprint / wired 三套口径，以及互斥驻留。</p>
+        <div class="more">进入专区</div>
+      </a>
+      <a class="card zone-card" href="build/">
+        <h3>包体与 VAD 专区 <span class="count">1 篇</span></h3>
+        <p>把 381 MB 的 PyTorch VAD 换成 0.9 MB 的 ggml Silero：真实音频分段对比，DMG 273 → 79 MB。</p>
         <div class="more">进入专区</div>
       </a>
     </div>

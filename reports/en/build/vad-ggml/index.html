@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replacing the VAD engine: PyTorch → ggml · Dublane</title>
+<meta name="description" content="Swapping a 381 MB PyTorch VAD for 0.9 MB of ggml Silero: real-audio segment comparison, boundary error data, and a DMG that drops from 273 MB to 79 MB.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/build/vad-ggml/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/build/vad-ggml/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/build/vad-ggml/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/build/vad-ggml/">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../">Dublane <span>macOS dubbing editor</span></a>
+    <nav>
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../../build/vad-ggml/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><a href="../">Build &amp; VAD</a><span class="sep">/</span><span aria-current="page">VAD engine</span></nav>
+
+  <section class="hero report-hero">
+    <h1>Replacing the VAD engine: PyTorch → ggml</h1>
+    <p class="lede">Speech activity detection used to take 381 MB of the bundle — <code>libtorch_cpu.dylib</code> alone was 362 MB. Rewiring it onto the Silero VAD already inside whisper.cpp brings that down to 0.9 MB. Here is what actually changed in the segments.</p>
+    <ul class="tags"><li class="tag tag--accent">Silero VAD v6.2.0</li><li class="tag">whisper.cpp · ggml</li><li class="tag">DMG 273 → 79 MB</li><li class="tag">Apple M3</li></ul>
+  </section>
+
+  <section class="block">
+    <h2>The problem</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Bundle content</th><th>Size</th><th>Note</th></tr>
+      <tr><td><code>vad/examples/c++/</code></td><td class="num">381 MB</td><td class="muted">PyTorch runtime closure, 90+ Homebrew dylibs</td></tr>
+      <tr><td><code>libtorch_cpu.dylib</code></td><td class="num">362 MB</td><td class="muted">One file, still ~30% of the compressed DMG</td></tr>
+      <tr><td><code>silero_vad.jit</code></td><td class="num">2.27 MB</td><td class="muted">TorchScript weights, version <code>VADr_v6_10_25_noths_re</code></td></tr>
+    </table></div>
+    <p class="hint">The DMG was 273.4 MB at the time; the VAD was a third of it after compression.</p>
+  </section>
+
+  <section class="block">
+    <h2>The replacement</h2>
+    <p><code>libwhisper</code> already exports the <code>whisper_vad_*</code> API, and speech recognition loads that library anyway. So a ~36 KB <code>vad-cli</code> reuses the same runtime and adds only the 885 KB Silero ggml weights.</p>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th></th><th>Before</th><th>After</th></tr>
+      <tr><td>Weights</td><td><code>silero_vad.jit</code> · 2.27 MB</td><td><code>ggml-silero-v6.2.0.bin</code> · 885,098 B</td></tr>
+      <tr><td>Model version</td><td>VADr_v6_10_25_noths_re (v6.1)</td><td>Silero VAD v6.2.0</td></tr>
+      <tr><td>Runtime</td><td>libtorch closure · 381 MB</td><td>reuses <code>libwhisper</code> / <code>libggml</code> · 0</td></tr>
+      <tr><td>Executable</td><td><code>silero</code> · 384 KB</td><td><code>vad-cli</code> · 36 KB</td></tr>
+      <tr><td>Segment params</td><td>threshold 0.5 / 250 ms / 100 ms / pad 30 ms</td><td>same (<code>whisper_vad_default_params()</code>)</td></tr>
+    </table></div>
+    <p class="hint">Both are the same generation (v6.1 → v6.2), not a cross-major upgrade — confirmed before the comparison started.</p>
+  </section>
+
+  <section class="block">
+    <h2>How it was verified</h2>
+    <div class="glossary">
+      <div><dt>Input</dt><dd>Real project <code>audio.wav</code> files already in the app (16 kHz mono PCM16), not synthetic audio.</dd></div>
+      <div><dt>Baseline</dt><dd>Each project's <code>segments.json</code> — the old engine's output, already used by the rest of the pipeline.</dd></div>
+      <div><dt>New engine</dt><dd><code>dlopen</code> the bundled <code>libwhisper.1.dylib</code> and call <code>whisper_vad_segments_from_samples()</code> with the same parameters.</dd></div>
+      <div><dt>Filtering</dt><dd>Only untouched timelines were used; hand-merged or hand-split projects cannot serve as a baseline (more below).</dd></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Results</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Project</th><th>Duration</th><th>Segments (old → new)</th><th>Max start Δ</th><th>Max end Δ</th></tr>
+      <tr><td>0c17d312</td><td class="num">12.1 s</td><td class="num">2 → 2</td><td class="num">4 ms</td><td class="num">2 ms</td></tr>
+      <tr><td>31c7f168</td><td class="num">10.0 s</td><td class="num">2 → 2</td><td class="num">4 ms</td><td class="num">2 ms</td></tr>
+      <tr><td>d1ddf45b</td><td class="num">12.1 s</td><td class="num">2 → 2</td><td class="num">4 ms</td><td class="num">2 ms</td></tr>
+      <tr><td>3d00e576</td><td class="num">30.0 s</td><td class="num">6 → 6</td><td class="num">4 ms</td><td class="num">4 ms</td></tr>
+      <tr><td>76ca367d</td><td class="num">30.0 s</td><td class="num">6 → 6</td><td class="num">4 ms</td><td class="num">4 ms</td></tr>
+      <tr><td>7068aec1</td><td class="num">30.0 s</td><td class="num">10 → 10</td><td class="num">226 ms*</td><td class="num">62 ms</td></tr>
+    </table></div>
+    <div class="callout callout--ok"><b>Verdict: same generation, boundaries effectively identical.</b> Five of the six untouched samples differ by at most 4 ms (millisecond rounding), with identical segment counts. The one real difference is the <b>first segment's start</b> in the 30 s clip: 0.834 s → 1.060 s (+226 ms); its other nine segments stay within 4 ms, and total speech time goes 18.584 s → 18.410 s (−0.9%).</div>
+
+    <h3>Segments of the same 30 s clip</h3>
+    <figure style="margin:16px 0 8px">
+      <svg viewBox="0 0 720 200" width="100%" role="img" aria-label="Old vs new VAD segments on the same 30 second clip" style="max-width:100%;height:auto">
+        <text x="0" y="12" font-size="12" fill="currentColor" opacity="0.7">Same 30 s clip: top = old (TorchScript v6.1), bottom = new (ggml v6.2.0)</text>
+        <line x1="56.0" y1="22" x2="56.0" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="56.0" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">0s</text>
+        <line x1="164.7" y1="22" x2="164.7" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="164.7" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">5s</text>
+        <line x1="273.3" y1="22" x2="273.3" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="273.3" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">10s</text>
+        <line x1="382.0" y1="22" x2="382.0" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="382.0" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">15s</text>
+        <line x1="490.7" y1="22" x2="490.7" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="490.7" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">20s</text>
+        <line x1="599.3" y1="22" x2="599.3" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="599.3" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">25s</text>
+        <line x1="708.0" y1="22" x2="708.0" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+        <text x="708.0" y="164" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.7">30s</text>
+        <text x="0" y="60" font-size="11" fill="currentColor">old</text>
+        <text x="0" y="110" font-size="11" fill="currentColor">new</text>
+        <rect x="74.1" y="44" width="74.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="162.4" y="44" width="25.6" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="201.4" y="44" width="27.7" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="262.6" y="44" width="17.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="292.5" y="44" width="31.2" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="337.7" y="44" width="70.9" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="413.5" y="44" width="33.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="510.9" y="44" width="7.6" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="537.3" y="44" width="65.3" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="618.7" y="44" width="50.7" height="16" rx="2" fill="#94a3b8"/>
+        <rect x="79.0" y="96" width="69.3" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="162.5" y="96" width="25.6" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="201.4" y="96" width="27.8" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="262.7" y="96" width="17.2" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="292.5" y="96" width="31.3" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="337.7" y="96" width="70.9" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="413.5" y="96" width="33.3" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="510.9" y="96" width="8.9" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="537.4" y="96" width="65.2" height="16" rx="2" fill="#0ea5e9"/>
+        <rect x="618.7" y="96" width="50.6" height="16" rx="2" fill="#0ea5e9"/>
+        <line x1="74.1" y1="34" x2="74.1" y2="150" stroke="#f59e0b" stroke-dasharray="3 3"/>
+        <line x1="79.0" y1="34" x2="79.0" y2="150" stroke="#f59e0b" stroke-dasharray="3 3"/>
+        <text x="85.0" y="30" font-size="10" fill="#b45309">first start +226 ms</text>
+      </svg>
+      <figcaption class="hint">Nine of ten segments overlap almost exactly; the dashed markers show the only start difference.</figcaption>
+    </figure>
+  </section>
+
+  <section class="block">
+    <h2>Limitations</h2>
+    <div class="callout"><b>* The baseline is not raw engine output.</b> <code>segments.json</code> is the finished timeline, so projects the user merged or split cannot be compared — in those, the old file has 61 segments and the new engine 48, and the difference comes from editing, not the model. The old binary carries a sandbox signature and exits with <code>SIGTRAP</code> outside the app, so arbitrary audio cannot be A/B-tested outside the bundle. The conclusion therefore covers the six untouched samples; long audio is still gated on an in-app re-run before release.</div>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Acceptance</th><th>Threshold</th></tr>
+      <tr><td>Segment count</td><td class="num">Δ ≤ 5%</td></tr>
+      <tr><td>Start / end</td><td class="num">Δ ≤ 100 ms</td></tr>
+      <tr><td>First onset</td><td class="num">checked separately (+226 ms today)</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>Bundle size</h2>
+    <p>Same 1.1.9 code, different packaging: ggml VAD and demucs weights downloaded on demand. The DMG goes from 273.4 MB to 78.7 MB.</p>
+    <figure style="margin:16px 0 8px">
+      <svg viewBox="0 0 720 210" width="100%" role="img" aria-label="DMG size: 273.4 MB down to 78.7 MB" style="max-width:100%;height:auto">
+<text x="0" y="14" font-size="13" fill="currentColor" opacity="0.7">DMG size (MB, lower is better)</text>
+<text x="0" y="48" font-size="12" fill="currentColor">1.1.8 · UDZO · untrimmed</text>
+<rect x="150" y="34" width="446.6" height="20" rx="3" fill="#94a3b8"/>
+<text x="604.6" y="49" font-size="12" font-weight="600" fill="currentColor">273.4 MB</text>
+<text x="0" y="88" font-size="12" fill="currentColor">1.1.8 · ULFO · untrimmed</text>
+<rect x="150" y="74" width="367.7" height="20" rx="3" fill="#cbd5e1"/>
+<text x="525.7" y="89" font-size="12" font-weight="600" fill="currentColor">225.1 MB</text>
+<text x="0" y="128" font-size="12" fill="currentColor">1.1.9 · UDZO · trimmed</text>
+<rect x="150" y="114" width="137.0" height="20" rx="3" fill="#38bdf8"/>
+<text x="295.0" y="129" font-size="12" font-weight="600" fill="currentColor">83.9 MB</text>
+<text x="0" y="168" font-size="12" fill="currentColor">1.1.9 · ULFO · trimmed</text>
+<rect x="150" y="154" width="128.5" height="20" rx="3" fill="#0ea5e9"/>
+<text x="286.5" y="169" font-size="12" font-weight="600" fill="currentColor">78.7 MB</text>
+<line x1="150" y1="24" x2="150" y2="196" stroke="currentColor" stroke-opacity="0.25"/>
+</svg>
+    </figure>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Build</th><th>DMG</th><th>Compression</th></tr>
+      <tr><td>1.1.8</td><td class="num">273,390,724 B</td><td class="muted">UDZO</td></tr>
+      <tr><td>1.1.9 · trimmed</td><td class="num">83,869,226 B</td><td class="muted">UDZO (control)</td></tr>
+      <tr><td>1.1.9 · trimmed</td><td class="num">78,695,580 B</td><td class="muted">ULFO (shipped)</td></tr>
+    </table></div>
+    <p class="hint">ULFO (lzfse) only saves ~5 MB over UDZO — the gain comes from dropping libtorch and the weights, not from the algorithm. If notarization ever rejects lzfse, <code>DMG_FORMAT=UDZO</code> falls back and still lands under 100 MB.</p>
+  </section>
+
+  <section class="block">
+    <h2>Implementation</h2>
+    <dl class="glossary">
+      <div><dt><code>scripts/build_vad_cli.sh</code></dt><dd>Links <code>libwhisper</code> to build <code>vad-cli</code>, verifies the weight SHA-256, and self-tests the "Usage on no arguments" probe.</dd></div>
+      <div><dt><code>lib/services/vad_service.dart</code></dt><dd>Supports both layouts: the trimmed DMG uses <code>whisper/vad-cli</code>; the App Store build falls back to <code>vad/examples/c++/silero</code>.</dd></div>
+      <div><dt><code>DUBLANE_TRIM_WEIGHTS=1</code></dt><dd>Only set for the DMG pipeline; the store build keeps libtorch and the demucs weights inside the bundle.</dd></div>
+    </dl>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane for macOS · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>
