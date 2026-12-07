@@ -36,7 +36,7 @@ export const DEFAULT_PRODUCT_PACK30 = 'PROD_3opgGqwzuN8wUZNAhnACzJ';
 export const DEFAULT_PRODUCT_UNLIMITED = 'PROD_0tVSrYNIccUjcDvspuWl35';
 export const DEFAULT_STORE_ID = 'STO_16sEJCUuzaGeRJGi6yEi3D';
 export const API_BASE = 'https://api.waffo.ai';
-export const SUCCESS_URL = 'https://dublane.pages.dev/thanks';
+export const SUCCESS_URL = 'https://dublane.com/thanks';
 
 export class HttpError extends Error {
   readonly status: number;
@@ -262,6 +262,7 @@ export async function createCheckoutSession(
     installId: string;
     sku: Sku;
     language?: string;
+    successUrl?: string;
   },
 ): Promise<CheckoutSession> {
   const { merchantId, privateKey } = requireConfig(env);
@@ -274,7 +275,7 @@ export async function createCheckoutSession(
       installId: params.installId,
       sku: params.sku,
     },
-    successUrl: SUCCESS_URL,
+    successUrl: params.successUrl || SUCCESS_URL,
     language: params.language,
   });
   const headers = await signedHeaders(merchantId, privateKey, path, body);

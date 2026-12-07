@@ -49,6 +49,13 @@ default_origin() {
 ORIGIN="${SITE_ORIGIN:-$(default_origin)}"
 [ -n "$ORIGIN" ] || die "could not work out the deployment origin"
 
+# The custom domain is canonical. Even when a build runs on
+# <hash>.dublane.pages.dev, canonical / hreflang links and the sitemap must
+# point at dublane.com so search engines see a single origin.
+case "$ORIGIN" in
+  *.pages.dev) ORIGIN="dublane.com" ;;
+esac
+
 [ -f "$ROOT/index.html" ] || die "index.html not found in $ROOT"
 [ -f "$ROOT/deploy/_headers" ] || die "deploy/_headers is missing"
 [ -f "$ROOT/deploy/_redirects" ] || die "deploy/_redirects is missing"
@@ -78,7 +85,10 @@ cp "$ROOT/deploy/_headers" "$ROOT/deploy/_redirects" "$DIST/"
 # the same script runs on macOS (BSD sed) and on the Linux build image.
 rewritten=0
 while IFS= read -r -d '' file; do
-  sed "s|https://${SOURCE_HOST}/dublane-sx-privacy|https://${ORIGIN}|g" "$file" > "${file}.tmp"
+  sed \
+    -e "s|https://${SOURCE_HOST}/dublane-sx-privacy|https://${ORIGIN}|g" \
+    -e "s|https://dublane.pages.dev|https://${ORIGIN}|g" \
+    "$file" > "${file}.tmp"
   mv "${file}.tmp" "$file"
   rewritten=$((rewritten + 1))
 done < <(find "$DIST" -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' \) -print0)

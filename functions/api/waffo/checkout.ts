@@ -51,6 +51,7 @@ export const onRequestPost = async ({
       installId,
       sku: product.sku,
       language: normalizeLanguage(body.language),
+      successUrl: new URL(request.url).origin + '/thanks',
     });
 
     const kv = getKV(env);
