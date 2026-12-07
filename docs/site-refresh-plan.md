@@ -1,6 +1,6 @@
-# 站点改版计划（2026-12-07 记录，未实施）
+# 站点改版计划（2026-12-07 记录，已实施）
 
-> 状态：**只记录，不改页面**。`docs/` 不参与 Cloudflare Pages 构建
+> 状态：**已实施（2026-12-07，提交 `12a51a2`）**，另加了「全站去 Mac」与国内下载入口。`docs/` 不参与 Cloudflare Pages 构建
 > （`scripts/build-cloudflare.sh` 只拷贝根目录 `*.html`、`help/`、`zh/`、
 > `assets/`、`reports/`、`deploy/.well-known/`、`deploy/_headers`、
 > `deploy/_redirects`），所以这份文件不会上线。
