@@ -163,6 +163,7 @@ cat > "$DIST/sitemap.xml" <<EOF
   <url><loc>https://${ORIGIN}/</loc><priority>1.0</priority></url>
   <url><loc>https://${ORIGIN}/zh/</loc><priority>0.9</priority></url>
   <url><loc>https://${ORIGIN}/pricing</loc><priority>0.8</priority></url>
+  <url><loc>https://${ORIGIN}/zh/pricing</loc><priority>0.8</priority></url>
   <url><loc>https://${ORIGIN}/help/</loc><priority>0.7</priority></url>
   <url><loc>https://${ORIGIN}/privacy</loc><priority>0.4</priority></url>
   <url><loc>https://${ORIGIN}/terms</loc><priority>0.4</priority></url>
