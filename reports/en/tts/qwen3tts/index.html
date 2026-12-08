@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen3-TTS 3.0 · qwentts.cpp Q8 · Apple M3 · Dublane</title>
+<meta name="description" content="Qwen3-TTS 12 Hz on C++ / GGML: 1.7B Q8 peaks at 3.5 GB with RTF 0.92–1.62, cloning and voice design included.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/tts/qwen3tts/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/tts/qwen3tts/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/tts/qwen3tts/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/tts/qwen3tts/">
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../" data-home-link data-home-en="../../../../" data-home-zh="../../../../zh/">Dublane <span>video dubbing editor</span></a>
+    <nav>
+      <a href="../../../../" data-home-link data-home-en="../../../../" data-home-zh="../../../../zh/">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../../" aria-current="page">Reports</a>
+      <span class="lang"><a href="../../tts/qwen3tts/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../../">Reports</a><span class="sep">/</span><a href="../">TTS</a><span class="sep">/</span><span aria-current="page">Qwen3-TTS</span></nav>
+
+  <section class="hero report-hero">
+    <h1>Qwen3-TTS 3.0 · qwentts.cpp Q8 · Apple M3</h1>
+    <p class="lede">A pure C++ / GGML port of Qwen3-TTS 12 Hz: named speakers, zero-shot cloning and voice design with 24 kHz mono output. Memory and speed across 1.7B / 0.6B quantisations, compared with IndexTTS.</p>
+    <ul class="tags"><li class="tag tag--accent">qwentts.cpp de2ad83</li><li class="tag">Qwen3-TTS 12 Hz</li><li class="tag">Q8_0 · Q4_K_M</li><li class="tag">Metal</li><li class="tag">M3 · 16 GB</li></ul>
+  </section>
+
+  <section class="block">
+    <p><b>Engine: </b><code>qwentts.cpp</code> de2ad83（Qwen3-TTS 12 Hz 的 C++17 / GGML 移植）。Text on stdin, 24 kHz mono S16 output.</p>
+    <div class="callout callout--ok"><b>Verdict: it runs, and it is lighter than IndexTTS.</b> 1.7B Q8 peaks at <b>3511 MB</b> of physical memory (codec and KV included); cold-start RTF <b>0.92–1.62</b>; a 7.9 s English clip takes ~8 s. 0.6B Q8 needs only <b>2432 MB</b>. No swap growth.</div>
+    <div class="callout">RTF = wall / audio duration, model load included; “inner RTF” is the CLI's own synthesis-only number. The first run compiles the Metal kernels (~15 s, cached once); later cold starts are ~1.8 s.</div>
+  </section>
+
+  <section class="block">
+    <h2>Models and build</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Component</th><th>Size</th><th>Note</th></tr>
+      <tr><td>Talker 1.7B Q8_0</td><td class='num'>2.08 GB</td><td class='muted'>one per mode: CustomVoice / Base / VoiceDesign</td></tr>
+<tr><td>Talker 1.7B Q4_K_M</td><td class='num'>1.22 GB</td><td class='muted'>4-bit version of the same</td></tr>
+<tr><td>Talker 0.6B Q8_0</td><td class='num'>0.97 GB</td><td class='muted'>small model</td></tr>
+<tr><td>Codec 12 Hz Q8_0</td><td class='num'>0.29 GB</td><td class='muted'>RVQ codec + speaker encoder</td></tr>
+<tr><td>Build</td><td class='num'>—</td><td class='muted'>cmake Release, Metal + BLAS; CPU case uses --device CPU</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>Listening</h2>
+    <p class="sub">Loudness normalised to -18 LUFS / TP -1.5 dB; one process per case, seed 42.</p>
+    <div class="audio-card">
+  <div class="audio-head"><b>Mandarin baseline · vivian</b><span class="audio-id">01_zh_vivian_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/01_zh_vivian_q8.wav"></audio>
+  <div class="audio-metrics">4.48s · RTF 1.28 cold · 3508 MB peak · first audio 1.99s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Mandarin, emotional line · vivian</b><span class="audio-id">02_zh_vivian_q8_emo</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/02_zh_vivian_q8_emo.wav"></audio>
+  <div class="audio-metrics">6.08s · RTF 1.02 cold · 3507 MB peak · first audio 1.39s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Mandarin, long paragraph (~200 chars)</b><span class="audio-id">03_zh_long_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/03_zh_long_q8.wav"></audio>
+  <div class="audio-metrics">12.96s · RTF 0.92 cold · 3508 MB peak · first audio 1.58s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Sichuan dialect · eric</b><span class="audio-id">04_zh_eric_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/04_zh_eric_q8.wav"></audio>
+  <div class="audio-metrics">2.88s · RTF 1.53 cold · 3509 MB peak · first audio 2.04s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Beijing dialect · dylan</b><span class="audio-id">05_zh_dylan_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/05_zh_dylan_q8.wav"></audio>
+  <div class="audio-metrics">3.36s · RTF 1.33 cold · 3508 MB peak · first audio 1.79s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>English · vivian</b><span class="audio-id">06_en_vivian_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/06_en_vivian_q8.wav"></audio>
+  <div class="audio-metrics">7.92s · RTF 1.02 cold · 3511 MB peak · first audio 1.72s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Japanese · vivian</b><span class="audio-id">07_ja_vivian_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/07_ja_vivian_q8.wav"></audio>
+  <div class="audio-metrics">7.04s · RTF 1.11 cold · 3508 MB peak · first audio 2.23s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Zero-shot clone (x-vector)</b><span class="audio-id">08_clone_zeroshot_q8</span></div>
+  <div class="audio-sub">Base · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/08_clone_zeroshot_q8.wav"></audio>
+  <div class="audio-metrics">4.72s · RTF 2.00 cold · 3572 MB peak · first audio 6.05s · CER 0.000 · similarity 0.749</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>ICL clone (reference transcript)</b><span class="audio-id">09_clone_icl_q8</span></div>
+  <div class="audio-sub">Base · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/09_clone_icl_q8.wav"></audio>
+  <div class="audio-metrics">3.92s · RTF 2.33 cold · 3717 MB peak · first audio 6.26s · CER 0.000 · similarity 0.847</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Voice design · male, young adult</b><span class="audio-id">10_voicedesign_q8</span></div>
+  <div class="audio-sub">VoiceDesign · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/10_voicedesign_q8.wav"></audio>
+  <div class="audio-metrics">6.08s · RTF 1.62 cold · 3509 MB peak · first audio 5.00s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>0.6B model · Mandarin baseline</b><span class="audio-id">11_zh_vivian_06b</span></div>
+  <div class="audio-sub">CustomVoice · 0.6B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/11_zh_vivian_06b.wav"></audio>
+  <div class="audio-metrics">4.32s · RTF 1.22 cold · 2432 MB peak · first audio 2.51s · CER 0.000 · similarity 0.748</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Q4_K_M quantisation · Mandarin baseline</b><span class="audio-id">12_zh_vivian_q4</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q4_K_M</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/12_zh_vivian_q4.wav"></audio>
+  <div class="audio-metrics">2.88s · RTF 1.62 cold · 2647 MB peak · first audio 3.09s · CER 0.000 · similarity 0.621</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>CPU inference · Mandarin baseline</b><span class="audio-id">13_zh_vivian_q8_cpu</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../../media/tts/qwen3tts/normalized/13_zh_vivian_q8_cpu.wav"></audio>
+  <div class="audio-metrics">3.76s · RTF 2.34 cold · 3542 MB peak · first audio 5.02s · CER 0.000 · similarity 0.803</div>
+</div>
+  </section>
+
+  <section class="block">
+    <h2>Time and memory per case</h2>
+    <div class="table-scroll"><table class="report-table">
+<tr><th>Case</th><th>Model</th><th>Audio</th><th>Wall</th><th>Synth</th><th>Load</th><th>RTF</th><th>Inner RTF</th><th>First audio</th><th>Peak mem</th><th>swap</th></tr>
+<tr><td>Mandarin baseline · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>4.48 s</td><td class='num'>5.75 s</td><td class='num'>3.93 s</td><td class='num'>1.82 s</td><td class='num'>1.28</td><td class='num'>0.878</td><td class='num'>1.988 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Mandarin, emotional line · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>6.08 s</td><td class='num'>6.22 s</td><td class='num'>4.86 s</td><td class='num'>1.36 s</td><td class='num'>1.02</td><td class='num'>0.8</td><td class='num'>1.39 s</td><td class='num'>3507 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Mandarin, long paragraph (~200 chars)</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>12.96 s</td><td class='num'>11.95 s</td><td class='num'>10.45 s</td><td class='num'>1.5 s</td><td class='num'>0.92</td><td class='num'>0.806</td><td class='num'>1.583 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Sichuan dialect · eric</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>2.88 s</td><td class='num'>4.39 s</td><td class='num'>2.39 s</td><td class='num'>2 s</td><td class='num'>1.53</td><td class='num'>0.831</td><td class='num'>2.038 s</td><td class='num'>3509 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Beijing dialect · dylan</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>3.36 s</td><td class='num'>4.45 s</td><td class='num'>2.73 s</td><td class='num'>1.72 s</td><td class='num'>1.33</td><td class='num'>0.811</td><td class='num'>1.786 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>English · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>7.92 s</td><td class='num'>8.05 s</td><td class='num'>6.37 s</td><td class='num'>1.68 s</td><td class='num'>1.02</td><td class='num'>0.804</td><td class='num'>1.721 s</td><td class='num'>3511 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Japanese · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>7.04 s</td><td class='num'>7.79 s</td><td class='num'>5.6 s</td><td class='num'>2.19 s</td><td class='num'>1.11</td><td class='num'>0.796</td><td class='num'>2.228 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Zero-shot clone (x-vector)</td><td class='muted'>Base · 1.7B Q8_0</td><td class='num'>4.72 s</td><td class='num'>9.43 s</td><td class='num'>3.43 s</td><td class='num'>6 s</td><td class='num'>2</td><td class='num'>0.727</td><td class='num'>6.047 s</td><td class='num'>3572 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>ICL clone (reference transcript)</td><td class='muted'>Base · 1.7B Q8_0</td><td class='num'>3.92 s</td><td class='num'>9.13 s</td><td class='num'>8.08 s</td><td class='num'>1.05 s</td><td class='num'>2.33</td><td class='num'>2.06</td><td class='num'>6.257 s</td><td class='num'>3717 MB</td><td class='num'>0.0 → 36.5</td></tr>
+<tr><td>Voice design · male, young adult</td><td class='muted'>VoiceDesign · 1.7B Q8_0</td><td class='num'>6.08 s</td><td class='num'>9.84 s</td><td class='num'>4.91 s</td><td class='num'>4.93 s</td><td class='num'>1.62</td><td class='num'>0.808</td><td class='num'>4.997 s</td><td class='num'>3509 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>0.6B model · Mandarin baseline</td><td class='muted'>CustomVoice · 0.6B Q8_0</td><td class='num'>4.32 s</td><td class='num'>5.27 s</td><td class='num'>2.78 s</td><td class='num'>2.49 s</td><td class='num'>1.22</td><td class='num'>0.643</td><td class='num'>2.511 s</td><td class='num'>2432 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Q4_K_M quantisation · Mandarin baseline</td><td class='muted'>CustomVoice · 1.7B Q4_K_M</td><td class='num'>2.88 s</td><td class='num'>4.66 s</td><td class='num'>1.7 s</td><td class='num'>2.96 s</td><td class='num'>1.62</td><td class='num'>0.59</td><td class='num'>3.094 s</td><td class='num'>2647 MB</td><td class='num'>36.5 → 36.5</td></tr>
+<tr><td>CPU inference · Mandarin baseline</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>3.76 s</td><td class='num'>8.8 s</td><td class='num'>4.15 s</td><td class='num'>4.65 s</td><td class='num'>2.34</td><td class='num'>1.104</td><td class='num'>5.021 s</td><td class='num'>3542 MB</td><td class='num'>36.5 → 36.5</td></tr>
+</table></div>
+    <p class="hint">“Peak mem” is phys_footprint; “Synth” is the CLI [Perf] Total, “Load” = wall − synth.</p>
+  </section>
+
+  <section class="block">
+    <h2>Quality metrics</h2>
+    <div class="table-scroll"><table class="report-table">
+<tr><th>Case</th><th>CER</th><th>Speaker similarity</th><th>Reference</th><th>Mean F0</th><th>Rate (peaks/s)</th></tr>
+<tr><td>Mandarin baseline · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>240.7 Hz</td><td class='num'>3.79</td></tr>
+<tr><td>Mandarin, emotional line · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>286.9 Hz</td><td class='num'>3.45</td></tr>
+<tr><td>Mandarin, long paragraph (~200 chars)</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>246.4 Hz</td><td class='num'>3.55</td></tr>
+<tr><td>Sichuan dialect · eric</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>172.8 Hz</td><td class='num'>5.56</td></tr>
+<tr><td>Beijing dialect · dylan</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>294.2 Hz</td><td class='num'>4.46</td></tr>
+<tr><td>English · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>268.0 Hz</td><td class='num'>3.91</td></tr>
+<tr><td>Japanese · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>278.9 Hz</td><td class='num'>2.84</td></tr>
+<tr><td>Zero-shot clone (x-vector)</td><td class='num'>0.000</td><td class='num'>0.749</td><td class='num'>freeman.wav</td><td class='num'>146.7 Hz</td><td class='num'>3.6</td></tr>
+<tr><td>ICL clone (reference transcript)</td><td class='num'>0.000</td><td class='num'>0.847</td><td class='num'>freeman.wav</td><td class='num'>135.9 Hz</td><td class='num'>4.34</td></tr>
+<tr><td>Voice design · male, young adult</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>120.8 Hz</td><td class='num'>3.78</td></tr>
+<tr><td>0.6B model · Mandarin baseline</td><td class='num'>0.000</td><td class='num'>0.748</td><td class='num'>01_zh_vivian_q8.wav</td><td class='num'>251.8 Hz</td><td class='num'>3.24</td></tr>
+<tr><td>Q4_K_M quantisation · Mandarin baseline</td><td class='num'>0.000</td><td class='num'>0.621</td><td class='num'>01_zh_vivian_q8.wav</td><td class='num'>242.8 Hz</td><td class='num'>4.86</td></tr>
+<tr><td>CPU inference · Mandarin baseline</td><td class='num'>0.000</td><td class='num'>0.803</td><td class='num'>01_zh_vivian_q8.wav</td><td class='num'>261.4 Hz</td><td class='num'>3.99</td></tr>
+</table></div>
+    <p class="hint">CER transcribes with whisper.cpp medium and compares to the input text; speaker similarity is CAMPPlus cosine, only comparable within one reference (clones vs the reference clip, quantised builds vs the 1.7B Q8 output).</p>
+  </section>
+
+  <section class="block">
+    <h2>Memory breakdown</h2>
+    <p>Weights 2.08 GB + codec 0.29 GB; the rest is KV cache, activations and Metal buffers. Peak is macOS phys_footprint (Activity Monitor's “Memory”); RSS adds the model file's page cache (~5.4 GB) and overstates real usage.</p>
+    <div class="table-scroll"><table class="report-table">
+<tr><th>Config</th><th>Weights + codec</th><th>Peak</th><th>KV / activations / Metal</th></tr>
+<tr><td>1.7B Q8</td><td class='num'>2371 MB</td><td class='num'>3508 MB</td><td class='num'>1137 MB</td></tr>
+<tr><td>1.7B Q4</td><td class='num'>1511 MB</td><td class='num'>2647 MB</td><td class='num'>1136 MB</td></tr>
+<tr><td>0.6B Q8</td><td class='num'>1261 MB</td><td class='num'>2432 MB</td><td class='num'>1171 MB</td></tr>
+</table></div>
+  </section>
+
+  <section class="block">
+    <h2>Compared with IndexTTS audio.cpp</h2>
+    <p>Same machine (M3 / 16 GB): IndexTTS-2.5 audio.cpp Q8 peaks at 3830–4074 MB with cold-start RTF 2.11–3.34 (2.47 steady); Qwen3-TTS 1.7B Q8 peaks at 3508 MB with RTF 0.92–1.62. About 0.4–0.5 GB less memory and 1.5–2× faster.</p>
+  </section>
+
+  <section class="block">
+    <h2>Reproduce</h2>
+    <pre><code>./repo/build/qwen-tts --model models/qwen-talker-1.7b-customvoice-Q8_0.gguf \
+  --codec models/qwen-tokenizer-12hz-Q8_0.gguf --speaker vivian \
+  --lang chinese --seed 42 -o out.wav < prompt.txt</code></pre>
+    <p class="hint">Scripts and raw data: <code>qwen_tts/scripts/</code>, <code>qwen_tts/metrics/</code>.</p>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -32,13 +32,13 @@
 
   <section class="hero report-hero">
     <h1>TTS research</h1>
-    <p class="lede">We tested whether IndexTTS-2.5 can be Dublane&#x27;s high-quality on-device dubbing tier: does the voice match, is emotion controllable, can speed follow the subtitles, and can a 16 GB Mac carry it?</p>
+    <p class="lede">We tested which on-device TTS engines can serve as Dublane's high-quality dubbing tier: does the voice match, is emotion controllable, can speed follow the subtitles, and can a 16 GB Mac carry it?</p>
     <ul class="tags"><li class="tag tag--accent">IndexTTS-2.5</li><li class="tag">PyTorch / MPS</li><li class="tag">audio.cpp / GGUF</li><li class="tag">Apple M3 · 16 GB</li></ul>
   </section>
 
   <section class="block">
     <p>Two reference voices, the same lines and emotion parameters, plus VoxCPM2 as a comparison. Then the same B-group cases were moved to audio.cpp, a pure C++ / GGUF runtime, to see if Python can be left behind.</p>
-    <div class="grid"><a class="card zone-card" href="indextts/"><h3>IndexTTS-2.5 · PyTorch / MPS <span class="count">32 listening samples</span></h3><p>Two references (CCTV / 11.wav), 8-D emotion vectors, text emotion, emotion reference audio, duration factor, and a VoxCPM2 comparison.</p><div class="more">Read the report</div></a><a class="card zone-card" href="audiocpp/"><h3>IndexTTS-2.5 · audio.cpp Q8 / Metal <span class="count">10 listening samples</span></h3><p>Pure C++ / ggml inference with a 3.26 GiB Q8 model. Same reference, text and parameters, with per-case time and memory.</p><div class="more">Read the report</div></a></div>
+    <div class="grid"><a class="card zone-card" href="qwen3tts/"><h3>Qwen3-TTS 3.0 · qwentts.cpp Q8 / Metal <span class="count">13 listening samples</span></h3><p>Pure C++ / GGML Qwen3-TTS 12 Hz: named speakers, dialects, zero-shot cloning, voice design; memory and RTF across 1.7B/0.6B quantisations.</p><div class="more">Read the report</div></a><a class="card zone-card" href="indextts/"><h3>IndexTTS-2.5 · PyTorch / MPS <span class="count">32 listening samples</span></h3><p>Two references (CCTV / 11.wav), 8-D emotion vectors, text emotion, emotion reference audio, duration factor, and a VoxCPM2 comparison.</p><div class="more">Read the report</div></a><a class="card zone-card" href="audiocpp/"><h3>IndexTTS-2.5 · audio.cpp Q8 / Metal <span class="count">10 listening samples</span></h3><p>Pure C++ / ggml inference with a 3.26 GiB Q8 model. Same reference, text and parameters, with per-case time and memory.</p><div class="more">Read the report</div></a></div>
   </section>
 
   <section class="block">

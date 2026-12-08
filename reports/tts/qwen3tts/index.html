@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen3-TTS 3.0 · qwentts.cpp Q8 · Apple M3 · Dublane</title>
+<meta name="description" content="Qwen3-TTS 12 Hz 的 C++ / GGML 实测：1.7B Q8 峰值 3.5 GB、RTF 0.92–1.62，含克隆与声音设计。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/tts/qwen3tts/">
+<link rel="icon" href="../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/tts/qwen3tts/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/tts/qwen3tts/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/tts/qwen3tts/">
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../" data-home-link data-home-en="../../../" data-home-zh="../../../zh/">Dublane <span>video dubbing editor</span></a>
+    <nav>
+      <a href="../../../" data-home-link data-home-en="../../../" data-home-zh="../../../zh/">首页</a>
+      <a href="../../../pricing.html">价格</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../../#support">支持</a>
+      <a href="../../" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a href="../../en/tts/qwen3tts/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">首页</a><span class="sep">/</span><a href="../../">技术调研</a><span class="sep">/</span><a href="../">TTS 专区</a><span class="sep">/</span><span aria-current="page">Qwen3-TTS</span></nav>
+
+  <section class="hero report-hero">
+    <h1>Qwen3-TTS 3.0 · qwentts.cpp Q8 · Apple M3</h1>
+    <p class="lede">纯 C++ / GGML 移植的 Qwen3-TTS 12 Hz：命名音色、零样本克隆、文字设计音色，24 kHz 单声道输出。这里记录 1.7B / 0.6B 各量化的内存与速度，并与 IndexTTS 对照。</p>
+    <ul class="tags"><li class="tag tag--accent">qwentts.cpp de2ad83</li><li class="tag">Qwen3-TTS 12 Hz</li><li class="tag">Q8_0 · Q4_K_M</li><li class="tag">Metal</li><li class="tag">M3 · 16 GB</li></ul>
+  </section>
+
+  <section class="block">
+    <p><b>引擎：</b><code>qwentts.cpp</code> de2ad83（Qwen3-TTS 12 Hz 的 C++17 / GGML 移植）。输入文本走 stdin，24 kHz 单声道 S16。</p>
+    <div class="callout callout--ok"><b>结论：能跑，而且比 IndexTTS 更省。</b>1.7B Q8 峰值物理内存 <b>3511 MB</b>（含 codec 与 KV），冷启动 RTF <b>0.92–1.62</b>；6.1s 英文片段约 8s 出完。0.6B Q8 只要 <b>2432 MB</b>。全程 swap 未增长。</div>
+    <div class="callout">RTF = 墙钟 / 音频时长，含模型加载；「内部 RTF」是 CLI 自己报的纯合成时间。首次加载会编译 Metal kernel（约 15 s，一次性缓存），之后冷启动约 1.8 s。</div>
+  </section>
+
+  <section class="block">
+    <h2>模型与构建</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>组件</th><th>大小</th><th>说明</th></tr>
+      <tr><td>Talker 1.7B Q8_0</td><td class='num'>2.08 GB</td><td class='muted'>CustomVoice / Base / VoiceDesign 各一份</td></tr>
+<tr><td>Talker 1.7B Q4_K_M</td><td class='num'>1.22 GB</td><td class='muted'>同上的 4-bit 量化</td></tr>
+<tr><td>Talker 0.6B Q8_0</td><td class='num'>0.97 GB</td><td class='muted'>小模型档</td></tr>
+<tr><td>Codec 12 Hz Q8_0</td><td class='num'>0.29 GB</td><td class='muted'>RVQ 编解码 + speaker encoder</td></tr>
+<tr><td>构建</td><td class='num'>—</td><td class='muted'>cmake Release，Metal + BLAS；CPU 对照用 --device CPU</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>试听</h2>
+    <p class="sub">响度统一到 -18 LUFS / TP -1.5 dB；每例独立进程、seed=42。</p>
+    <div class="audio-card">
+  <div class="audio-head"><b>中文基准 · vivian</b><span class="audio-id">01_zh_vivian_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/01_zh_vivian_q8.wav"></audio>
+  <div class="audio-metrics">4.48s · RTF 1.28（冷启动） · 3508 MB 峰值 · 首帧 1.99s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>中文情绪句 · vivian</b><span class="audio-id">02_zh_vivian_q8_emo</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/02_zh_vivian_q8_emo.wav"></audio>
+  <div class="audio-metrics">6.08s · RTF 1.02（冷启动） · 3507 MB 峰值 · 首帧 1.39s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>中文长段（约 200 字）</b><span class="audio-id">03_zh_long_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/03_zh_long_q8.wav"></audio>
+  <div class="audio-metrics">12.96s · RTF 0.92（冷启动） · 3508 MB 峰值 · 首帧 1.58s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>四川话 · eric</b><span class="audio-id">04_zh_eric_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/04_zh_eric_q8.wav"></audio>
+  <div class="audio-metrics">2.88s · RTF 1.53（冷启动） · 3509 MB 峰值 · 首帧 2.04s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>北京话 · dylan</b><span class="audio-id">05_zh_dylan_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/05_zh_dylan_q8.wav"></audio>
+  <div class="audio-metrics">3.36s · RTF 1.33（冷启动） · 3508 MB 峰值 · 首帧 1.79s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>英文 · vivian</b><span class="audio-id">06_en_vivian_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/06_en_vivian_q8.wav"></audio>
+  <div class="audio-metrics">7.92s · RTF 1.02（冷启动） · 3511 MB 峰值 · 首帧 1.72s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>日语 · vivian</b><span class="audio-id">07_ja_vivian_q8</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/07_ja_vivian_q8.wav"></audio>
+  <div class="audio-metrics">7.04s · RTF 1.11（冷启动） · 3508 MB 峰值 · 首帧 2.23s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>零样本克隆（x-vector）</b><span class="audio-id">08_clone_zeroshot_q8</span></div>
+  <div class="audio-sub">Base · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/08_clone_zeroshot_q8.wav"></audio>
+  <div class="audio-metrics">4.72s · RTF 2.00（冷启动） · 3572 MB 峰值 · 首帧 6.05s · CER 0.000 · 相似度 0.749</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>ICL 克隆（带参考文本）</b><span class="audio-id">09_clone_icl_q8</span></div>
+  <div class="audio-sub">Base · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/09_clone_icl_q8.wav"></audio>
+  <div class="audio-metrics">3.92s · RTF 2.33（冷启动） · 3717 MB 峰值 · 首帧 6.26s · CER 0.000 · 相似度 0.847</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>文字设计音色 · male, young adult</b><span class="audio-id">10_voicedesign_q8</span></div>
+  <div class="audio-sub">VoiceDesign · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/10_voicedesign_q8.wav"></audio>
+  <div class="audio-metrics">6.08s · RTF 1.62（冷启动） · 3509 MB 峰值 · 首帧 5.00s · CER 0.000</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>0.6B 小模型 · 中文基准</b><span class="audio-id">11_zh_vivian_06b</span></div>
+  <div class="audio-sub">CustomVoice · 0.6B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/11_zh_vivian_06b.wav"></audio>
+  <div class="audio-metrics">4.32s · RTF 1.22（冷启动） · 2432 MB 峰值 · 首帧 2.51s · CER 0.000 · 相似度 0.748</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>Q4_K_M 量化 · 中文基准</b><span class="audio-id">12_zh_vivian_q4</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q4_K_M</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/12_zh_vivian_q4.wav"></audio>
+  <div class="audio-metrics">2.88s · RTF 1.62（冷启动） · 2647 MB 峰值 · 首帧 3.09s · CER 0.000 · 相似度 0.621</div>
+</div>
+<div class="audio-card">
+  <div class="audio-head"><b>CPU 推理 · 中文基准</b><span class="audio-id">13_zh_vivian_q8_cpu</span></div>
+  <div class="audio-sub">CustomVoice · 1.7B Q8_0</div>
+  <audio controls preload="none" src="../../media/tts/qwen3tts/normalized/13_zh_vivian_q8_cpu.wav"></audio>
+  <div class="audio-metrics">3.76s · RTF 2.34（冷启动） · 3542 MB 峰值 · 首帧 5.02s · CER 0.000 · 相似度 0.803</div>
+</div>
+  </section>
+
+  <section class="block">
+    <h2>每例耗时与内存</h2>
+    <div class="table-scroll"><table class="report-table">
+<tr><th>用例</th><th>模型</th><th>音频</th><th>墙钟</th><th>合成</th><th>加载</th><th>RTF</th><th>内部 RTF</th><th>首帧</th><th>峰值内存</th><th>swap</th></tr>
+<tr><td>中文基准 · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>4.48 s</td><td class='num'>5.75 s</td><td class='num'>3.93 s</td><td class='num'>1.82 s</td><td class='num'>1.28</td><td class='num'>0.878</td><td class='num'>1.988 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>中文情绪句 · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>6.08 s</td><td class='num'>6.22 s</td><td class='num'>4.86 s</td><td class='num'>1.36 s</td><td class='num'>1.02</td><td class='num'>0.8</td><td class='num'>1.39 s</td><td class='num'>3507 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>中文长段（约 200 字）</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>12.96 s</td><td class='num'>11.95 s</td><td class='num'>10.45 s</td><td class='num'>1.5 s</td><td class='num'>0.92</td><td class='num'>0.806</td><td class='num'>1.583 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>四川话 · eric</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>2.88 s</td><td class='num'>4.39 s</td><td class='num'>2.39 s</td><td class='num'>2 s</td><td class='num'>1.53</td><td class='num'>0.831</td><td class='num'>2.038 s</td><td class='num'>3509 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>北京话 · dylan</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>3.36 s</td><td class='num'>4.45 s</td><td class='num'>2.73 s</td><td class='num'>1.72 s</td><td class='num'>1.33</td><td class='num'>0.811</td><td class='num'>1.786 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>英文 · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>7.92 s</td><td class='num'>8.05 s</td><td class='num'>6.37 s</td><td class='num'>1.68 s</td><td class='num'>1.02</td><td class='num'>0.804</td><td class='num'>1.721 s</td><td class='num'>3511 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>日语 · vivian</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>7.04 s</td><td class='num'>7.79 s</td><td class='num'>5.6 s</td><td class='num'>2.19 s</td><td class='num'>1.11</td><td class='num'>0.796</td><td class='num'>2.228 s</td><td class='num'>3508 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>零样本克隆（x-vector）</td><td class='muted'>Base · 1.7B Q8_0</td><td class='num'>4.72 s</td><td class='num'>9.43 s</td><td class='num'>3.43 s</td><td class='num'>6 s</td><td class='num'>2</td><td class='num'>0.727</td><td class='num'>6.047 s</td><td class='num'>3572 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>ICL 克隆（带参考文本）</td><td class='muted'>Base · 1.7B Q8_0</td><td class='num'>3.92 s</td><td class='num'>9.13 s</td><td class='num'>8.08 s</td><td class='num'>1.05 s</td><td class='num'>2.33</td><td class='num'>2.06</td><td class='num'>6.257 s</td><td class='num'>3717 MB</td><td class='num'>0.0 → 36.5</td></tr>
+<tr><td>文字设计音色 · male, young adult</td><td class='muted'>VoiceDesign · 1.7B Q8_0</td><td class='num'>6.08 s</td><td class='num'>9.84 s</td><td class='num'>4.91 s</td><td class='num'>4.93 s</td><td class='num'>1.62</td><td class='num'>0.808</td><td class='num'>4.997 s</td><td class='num'>3509 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>0.6B 小模型 · 中文基准</td><td class='muted'>CustomVoice · 0.6B Q8_0</td><td class='num'>4.32 s</td><td class='num'>5.27 s</td><td class='num'>2.78 s</td><td class='num'>2.49 s</td><td class='num'>1.22</td><td class='num'>0.643</td><td class='num'>2.511 s</td><td class='num'>2432 MB</td><td class='num'>0.0 → 0.0</td></tr>
+<tr><td>Q4_K_M 量化 · 中文基准</td><td class='muted'>CustomVoice · 1.7B Q4_K_M</td><td class='num'>2.88 s</td><td class='num'>4.66 s</td><td class='num'>1.7 s</td><td class='num'>2.96 s</td><td class='num'>1.62</td><td class='num'>0.59</td><td class='num'>3.094 s</td><td class='num'>2647 MB</td><td class='num'>36.5 → 36.5</td></tr>
+<tr><td>CPU 推理 · 中文基准</td><td class='muted'>CustomVoice · 1.7B Q8_0</td><td class='num'>3.76 s</td><td class='num'>8.8 s</td><td class='num'>4.15 s</td><td class='num'>4.65 s</td><td class='num'>2.34</td><td class='num'>1.104</td><td class='num'>5.021 s</td><td class='num'>3542 MB</td><td class='num'>36.5 → 36.5</td></tr>
+</table></div>
+    <p class="hint">「峰值内存」为 phys_footprint；「合成」是 CLI 的 [Perf] Total，「加载」= 墙钟 − 合成。</p>
+  </section>
+
+  <section class="block">
+    <h2>质量指标</h2>
+    <div class="table-scroll"><table class="report-table">
+<tr><th>用例</th><th>CER</th><th>音色相似度</th><th>对照</th><th>F0 均值</th><th>节奏（峰/秒）</th></tr>
+<tr><td>中文基准 · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>240.7 Hz</td><td class='num'>3.79</td></tr>
+<tr><td>中文情绪句 · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>286.9 Hz</td><td class='num'>3.45</td></tr>
+<tr><td>中文长段（约 200 字）</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>246.4 Hz</td><td class='num'>3.55</td></tr>
+<tr><td>四川话 · eric</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>172.8 Hz</td><td class='num'>5.56</td></tr>
+<tr><td>北京话 · dylan</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>294.2 Hz</td><td class='num'>4.46</td></tr>
+<tr><td>英文 · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>268.0 Hz</td><td class='num'>3.91</td></tr>
+<tr><td>日语 · vivian</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>278.9 Hz</td><td class='num'>2.84</td></tr>
+<tr><td>零样本克隆（x-vector）</td><td class='num'>0.000</td><td class='num'>0.749</td><td class='num'>freeman.wav</td><td class='num'>146.7 Hz</td><td class='num'>3.6</td></tr>
+<tr><td>ICL 克隆（带参考文本）</td><td class='num'>0.000</td><td class='num'>0.847</td><td class='num'>freeman.wav</td><td class='num'>135.9 Hz</td><td class='num'>4.34</td></tr>
+<tr><td>文字设计音色 · male, young adult</td><td class='num'>0.000</td><td class='num'>—</td><td class='num'>—</td><td class='num'>120.8 Hz</td><td class='num'>3.78</td></tr>
+<tr><td>0.6B 小模型 · 中文基准</td><td class='num'>0.000</td><td class='num'>0.748</td><td class='num'>01_zh_vivian_q8.wav</td><td class='num'>251.8 Hz</td><td class='num'>3.24</td></tr>
+<tr><td>Q4_K_M 量化 · 中文基准</td><td class='num'>0.000</td><td class='num'>0.621</td><td class='num'>01_zh_vivian_q8.wav</td><td class='num'>242.8 Hz</td><td class='num'>4.86</td></tr>
+<tr><td>CPU 推理 · 中文基准</td><td class='num'>0.000</td><td class='num'>0.803</td><td class='num'>01_zh_vivian_q8.wav</td><td class='num'>261.4 Hz</td><td class='num'>3.99</td></tr>
+</table></div>
+    <p class="hint">CER 用 whisper.cpp medium 转写后与原文比对；音色相似度是 CAMPPlus 余弦相似度，只在同一参照下可比（克隆对照参考音频，量化档对照 1.7B Q8 输出）。</p>
+  </section>
+
+  <section class="block">
+    <h2>内存拆解</h2>
+    <p>权重 2.08 GB + codec 0.29 GB，其余是 KV cache、激活与 Metal 缓冲。峰值口径是 macOS 的 phys_footprint（活动监视器的「内存」），RSS 会额外算上模型文件的 page cache，约 5.4 GB，不代表真实占用。</p>
+    <div class="table-scroll"><table class="report-table">
+<tr><th>配置</th><th>权重 + codec</th><th>峰值内存</th><th>KV / 激活 / Metal</th></tr>
+<tr><td>1.7B Q8</td><td class='num'>2371 MB</td><td class='num'>3508 MB</td><td class='num'>1137 MB</td></tr>
+<tr><td>1.7B Q4</td><td class='num'>1511 MB</td><td class='num'>2647 MB</td><td class='num'>1136 MB</td></tr>
+<tr><td>0.6B Q8</td><td class='num'>1261 MB</td><td class='num'>2432 MB</td><td class='num'>1171 MB</td></tr>
+</table></div>
+  </section>
+
+  <section class="block">
+    <h2>与 IndexTTS audio.cpp 对照</h2>
+    <p>同机（M3 / 16 GB）实测：IndexTTS-2.5 audio.cpp Q8 峰值 3830–4074 MB、冷启动 RTF 2.11–3.34、稳态 2.47；Qwen3-TTS 1.7B Q8 峰值 3508 MB、RTF 0.92–1.62。内存少约 0.4–0.5 GB，速度快约 1.5–2 倍。</p>
+  </section>
+
+  <section class="block">
+    <h2>复现</h2>
+    <pre><code>./repo/build/qwen-tts --model models/qwen-talker-1.7b-customvoice-Q8_0.gguf \
+  --codec models/qwen-tokenizer-12hz-Q8_0.gguf --speaker vivian \
+  --lang chinese --seed 42 -o out.wav < prompt.txt</code></pre>
+    <p class="hint">完整脚本与原始数据：<code>qwen_tts/scripts/</code>、<code>qwen_tts/metrics/</code>。</p>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../">首页</a>
+      <a href="../../../pricing.html">价格</a>
+      <a href="../../../privacy.html">Privacy</a>
+      <a href="../../../terms.html">Terms</a>
+      <a href="../../../refund.html">Refunds</a>
+      <a href="../../../aup.html">Acceptable use</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

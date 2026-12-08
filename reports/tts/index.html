@@ -32,13 +32,13 @@
 
   <section class="hero report-hero">
     <h1>TTS 技术调研</h1>
-    <p class="lede">我们验证 IndexTTS-2.5 能否作为 Dublane 的高质量端上配音档：音色像不像、情绪可不可控、语速能不能对上字幕，以及 16 GB Mac 能不能扛住。</p>
+    <p class="lede">我们验证哪些端上 TTS 能作为 Dublane 的高质量配音档：音色像不像、情绪可不可控、语速能不能对上字幕，以及 16 GB Mac 能不能扛住。</p>
     <ul class="tags"><li class="tag tag--accent">IndexTTS-2.5</li><li class="tag">PyTorch / MPS</li><li class="tag">audio.cpp / GGUF</li><li class="tag">Apple M3 · 16 GB</li></ul>
   </section>
 
   <section class="block">
     <p>两组参考音频、同一套文案与情绪参数；再用 VoxCPM2 做对照。最后把同一套 B 组用例搬到纯 C++ / GGUF 的 audio.cpp 上，看能不能摆脱 Python 运行时。</p>
-    <div class="grid"><a class="card zone-card" href="indextts/"><h3>IndexTTS-2.5 · PyTorch / MPS <span class="count">32 个试听样本</span></h3><p>双参考音频（CCTV / 11.wav）、8 维情绪向量、文字情绪、情绪参考音频、时长系数，以及与 VoxCPM2 的对照。</p><div class="more">阅读报告</div></a><a class="card zone-card" href="audiocpp/"><h3>IndexTTS-2.5 · audio.cpp Q8 / Metal <span class="count">10 个试听样本</span></h3><p>纯 C++ / ggml 推理，Q8 模型 3.26 GiB。同参考、同文案、同参数，含每例耗时与内存。</p><div class="more">阅读报告</div></a></div>
+    <div class="grid"><a class="card zone-card" href="qwen3tts/"><h3>Qwen3-TTS 3.0 · qwentts.cpp Q8 / Metal <span class="count">13 个试听样本</span></h3><p>纯 C++ / GGML 的 Qwen3-TTS 12 Hz：命名音色、方言、零样本克隆、文字设计音色；1.7B/0.6B 各量化内存与 RTF。</p><div class="more">阅读报告</div></a><a class="card zone-card" href="indextts/"><h3>IndexTTS-2.5 · PyTorch / MPS <span class="count">32 个试听样本</span></h3><p>双参考音频（CCTV / 11.wav）、8 维情绪向量、文字情绪、情绪参考音频、时长系数，以及与 VoxCPM2 的对照。</p><div class="more">阅读报告</div></a><a class="card zone-card" href="audiocpp/"><h3>IndexTTS-2.5 · audio.cpp Q8 / Metal <span class="count">10 个试听样本</span></h3><p>纯 C++ / ggml 推理，Q8 模型 3.26 GiB。同参考、同文案、同参数，含每例耗时与内存。</p><div class="more">阅读报告</div></a></div>
   </section>
 
   <section class="block">
