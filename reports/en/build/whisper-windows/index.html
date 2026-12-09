@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whisper.cpp on Windows: CPU threads and Vulkan · Dublane</title>
+<meta name="description" content="Measured whisper.cpp 1.9.3 on Windows x64: medium and small at 4/6/12 CPU threads and on a GTX 1060 3GB with Vulkan — wall clock, RTF, VRAM, and why the GPU build does not ship with the installer yet.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/en/build/whisper-windows/">
+<link rel="icon" href="../../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/build/whisper-windows/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/build/whisper-windows/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/build/whisper-windows/">
+<script src="../../../../assets/lang.js"></script>
+<link rel="stylesheet" href="../../../../assets/site.css">
+<link rel="stylesheet" href="../../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../../" data-home-link data-home-en="../../../../" data-home-zh="../../../../zh/">Dublane <span>video dubbing editor</span></a>
+    <nav>
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../../../#support">Support</a>
+      <a href="../../" aria-current="page">Reports</a>
+      <span class="lang"><a class="" href="../../../build/whisper-windows/">中文</a><a class="on" href="./">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><a href="../">Build &amp; runtime</a><span class="sep">/</span><span aria-current="page">whisper.cpp speed</span></nav>
+
+  <section class="hero report-hero">
+    <h1>whisper.cpp on Windows: CPU threads and Vulkan</h1>
+    <p class="lede">Ten configurations on the same 169.2-second reference clip: the default 4 CPU threads against 6 and 12, Vulkan on a GTX 1060 3GB, and a CPU control inside the same Vulkan binary. The CPU build must set its thread count explicitly; the GPU build does not ship with the installer yet.</p>
+    <ul class="tags"><li class="tag tag--accent">whisper.cpp 1.9.3</li><li class="tag">GGML_VULKAN</li><li class="tag">i5-12490F · GTX 1060 3GB</li><li class="tag">Windows x64</li><li class="tag">RTF 0.07×–0.82×</li></ul>
+  </section>
+
+  <section class="block">
+    <h2>Summary</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Scenario</th><th class="num">Wall clock (169.2 s audio)</th><th class="num">RTF</th><th class="num">vs default CPU</th></tr>
+      <tr><td>medium · CPU 4 threads (whisper default)</td><td class="num">139.1 s</td><td class="num">0.82×</td><td class="num">1.00×</td></tr>
+      <tr><td>medium · CPU 12 threads</td><td class="num">97.5 s</td><td class="num">0.58×</td><td class="num">1.43×</td></tr>
+      <tr><td>medium · Vulkan 12 threads</td><td class="num">60.8 s</td><td class="num">0.36×</td><td class="num">2.29×</td></tr>
+      <tr><td>small · CPU 4 threads (default)</td><td class="num">46.2 s</td><td class="num">0.27×</td><td class="num">1.00×</td></tr>
+      <tr><td>small · CPU 12 threads</td><td class="num">34.2 s</td><td class="num">0.20×</td><td class="num">1.35×</td></tr>
+      <tr><td>small · Vulkan 12 threads</td><td class="num">12.2 s</td><td class="num">0.07×</td><td class="num">3.79×</td></tr>
+    </table></div>
+    <p class="hint">RTF = inference time ÷ audio duration; lower is faster, so 0.36× means 2.8× real time.</p>
+    <p>Three product decisions follow:</p>
+    <ol>
+      <li>The Windows <code>WhisperService</code> passes <code>-t &lt;logical cores, capped at 16&gt;</code>; macOS keeps its existing arguments.</li>
+      <li>The standard installer keeps shipping the CPU (AVX2) build only.</li>
+      <li>The GPU build stays on an experimental branch: size and VRAM both break the current 100 MB installer budget.</li>
+    </ol>
+  </section>
+
+  <section class="block">
+    <h2>Environment</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Item</th><th>Configuration</th></tr>
+      <tr><td>OS</td><td>Windows 10 IoT Enterprise LTSC 21H2 (10.0.19044)</td></tr>
+      <tr><td>CPU</td><td>Intel Core i5-12490F, 6 cores / 12 threads, 3.0 GHz</td></tr>
+      <tr><td>RAM</td><td class="num">15.8 GB</td></tr>
+      <tr><td>GPU</td><td>NVIDIA GeForce GTX 1060 3GB (<span class="num">3072 MiB</span>)</td></tr>
+      <tr><td>Driver</td><td>581.80</td></tr>
+      <tr><td>Vulkan</td><td>instance 1.4.350, device API 1.4.312, driver reports <code>fp16: 0</code></td></tr>
+      <tr><td>Compiler</td><td>MSVC 14.51 (Visual Studio 18 2026)</td></tr>
+      <tr><td>CMake</td><td>4.4.0-rc2</td></tr>
+      <tr><td>Runtime</td><td>whisper.cpp 1.9.3, Release, <code>GGML_NATIVE=ON</code> (AVX2 / F16C / FMA)</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>Method</h2>
+    <h3>Inputs</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Input</th><th>Details</th></tr>
+      <tr><td>Audio</td><td><code>aepyx.wav</code> (silero-vad example), 16 kHz / mono / 16-bit, <span class="num">169.15 s</span></td></tr>
+      <tr><td>Model small</td><td><code>ggml-small.bin</code>, <span class="num">465.0 MiB</span></td></tr>
+      <tr><td>Model medium</td><td><code>ggml-medium.bin</code>, <span class="num">1462.7 MiB</span></td></tr>
+    </table></div>
+    <p>The audio matches what the app feeds whisper (16 kHz mono WAV), so no ffmpeg resampling cost is mixed into the numbers.</p>
+
+    <h3>Binaries</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Binary</th><th>Origin</th><th class="num">Size</th></tr>
+      <tr><td>CPU</td><td>the installer's <code>whisper-cli.exe</code>, whisper.cpp 1.9.3 + MSVC, static single file</td><td class="num">1.9 MiB</td></tr>
+      <tr><td>Vulkan</td><td>same source tree, built locally with the CMake flags below</td><td class="num">53.2 MiB</td></tr>
+    </table></div>
+    <p>Vulkan build flags:</p>
+    <div class="table-scroll"><pre><code>cmake -S &lt;whisper.cpp&gt; -B &lt;build-vulkan&gt; -G "Visual Studio 18 2026" -A x64 `
+  -DGGML_VULKAN=ON -DGGML_NATIVE=ON -DCMAKE_PREFIX_PATH=$env:VULKAN_SDK
+cmake --build &lt;build-vulkan&gt; --config Release --target whisper-cli</code></pre></div>
+    <p>Both take identical command lines. The Vulkan build additionally runs with <code>-ng</code> (<code>--no-gpu</code>) as a control, proving that its CPU path matches the CPU-only build.</p>
+
+    <h3>Metrics</h3>
+    <ul>
+      <li><b>Wall clock</b>: PowerShell <code>Stopwatch</code> around the whole process.</li>
+      <li><b>whisper total</b>: the <code>whisper_print_timings: total time</code> line (&lt; 0.5 s away from wall clock).</li>
+      <li><b>RTF</b>: <code>total time / 169.15</code>.</li>
+      <li><b>Peak VRAM</b>: <code>nvidia-smi --query-gpu=memory.used</code> sampled every 120–150 ms during the run, maximum taken (includes desktop composition).</li>
+    </ul>
+    <div class="table-scroll"><pre><code>scripts\windows\bench_whisper.ps1 `
+  -Cli &lt;whisper-cli.exe&gt; -Model &lt;ggml-*.bin&gt; -Audio &lt;wav&gt; `
+  -Threads 12 [-ExtraArgs '-ng'] -Label 'medium Vulkan 12t'</code></pre></div>
+    <div class="callout">
+      <b>About <code>-fa</code>:</b> whisper.cpp 1.9.3 defaults <code>flash_attn</code> to <code>true</code> (<code>-h</code> prints <code>[true]</code>), so <code>-fa</code> merely repeats the default. The two Vulkan medium runs (65.8 s vs 60.6 s) differ by run-to-run variance in the same configuration, not by flash attention. Variance on a 3 GB card is not small: an extra rerun of the small configuration took 15.0 s (the table records 12.4 s), so differences below roughly 20% should not be read as a performance result.
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Results</h2>
+    <h3>Full table</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th class="num">#</th><th>Model</th><th>Binary</th><th class="num">Threads</th><th class="num">Wall clock</th><th class="num">whisper total</th><th class="num">RTF</th><th>Peak VRAM</th></tr>
+      <tr><td class="num">1</td><td>medium</td><td>CPU AVX2</td><td class="num">4 (default)</td><td class="num">139.1 s</td><td class="num">139.05 s</td><td class="num">0.82×</td><td>—</td></tr>
+      <tr><td class="num">2</td><td>medium</td><td>CPU AVX2</td><td class="num">6</td><td class="num">114.1 s</td><td class="num">114.10 s</td><td class="num">0.67×</td><td>—</td></tr>
+      <tr><td class="num">3</td><td>medium</td><td>CPU AVX2</td><td class="num">12</td><td class="num">97.5 s</td><td class="num">97.49 s</td><td class="num">0.58×</td><td>—</td></tr>
+      <tr><td class="num">4</td><td>medium</td><td>Vulkan</td><td class="num">12</td><td class="num">65.8 s</td><td class="num">65.80 s</td><td class="num">0.39×</td><td>—</td></tr>
+      <tr><td class="num">5</td><td>medium</td><td>Vulkan (repeat)</td><td class="num">12</td><td class="num">60.8 s</td><td class="num">60.59 s</td><td class="num">0.36×</td><td class="num">2807 / 3072 MiB</td></tr>
+      <tr><td class="num">6</td><td>medium</td><td>Vulkan <code>-ng</code></td><td class="num">12</td><td class="num">98.0 s</td><td class="num">97.66 s</td><td class="num">0.58×</td><td>—</td></tr>
+      <tr><td class="num">7</td><td>small</td><td>CPU AVX2</td><td class="num">4 (default)</td><td class="num">46.3 s</td><td class="num">46.20 s</td><td class="num">0.27×</td><td>—</td></tr>
+      <tr><td class="num">8</td><td>small</td><td>CPU AVX2</td><td class="num">12</td><td class="num">34.3 s</td><td class="num">34.20 s</td><td class="num">0.20×</td><td>—</td></tr>
+      <tr><td class="num">9</td><td>small</td><td>Vulkan</td><td class="num">12</td><td class="num">12.2 s</td><td class="num">12.20 s</td><td class="num">0.07×</td><td>—</td></tr>
+      <tr><td class="num">10</td><td>small</td><td>Vulkan (repeat)</td><td class="num">12</td><td class="num">12.4 s</td><td class="num">12.39 s</td><td class="num">0.07×</td><td class="num">1700 / 3072 MiB</td></tr>
+    </table></div>
+
+    <figure>
+      <svg viewBox="0 0 720 300" width="100%" role="img" aria-label="Wall clock in seconds for 169.2 s audio: medium CPU 4/12 threads 139.1/97.5, Vulkan 60.8; small CPU 4/12 threads 46.2/34.2, Vulkan 12.2" style="max-width:100%;height:auto">
+<text x="0" y="14" font-size="13" fill="currentColor" opacity="0.7">Wall clock in seconds (169.2 s audio, lower is better)</text>
+<text x="0" y="49" font-size="12" fill="currentColor">medium · CPU 4 threads</text>
+<rect x="170" y="34" width="460.0" height="20" rx="3" fill="#94a3b8"/>
+<text x="638.0" y="49" font-size="12" font-weight="600" fill="currentColor">139.1</text>
+<text x="0" y="83" font-size="12" fill="currentColor">medium · CPU 12 threads</text>
+<rect x="170" y="68" width="322.4" height="20" rx="3" fill="#cbd5e1"/>
+<text x="500.4" y="83" font-size="12" font-weight="600" fill="currentColor">97.5</text>
+<text x="0" y="117" font-size="12" fill="currentColor">medium · Vulkan 12 threads</text>
+<rect x="170" y="102" width="201.1" height="20" rx="3" fill="#0ea5e9"/>
+<text x="379.1" y="117" font-size="12" font-weight="600" fill="currentColor">60.8</text>
+<text x="0" y="151" font-size="12" fill="currentColor">small · CPU 4 threads</text>
+<rect x="170" y="136" width="152.8" height="20" rx="3" fill="#94a3b8"/>
+<text x="330.8" y="151" font-size="12" font-weight="600" fill="currentColor">46.2</text>
+<text x="0" y="185" font-size="12" fill="currentColor">small · CPU 12 threads</text>
+<rect x="170" y="170" width="113.1" height="20" rx="3" fill="#cbd5e1"/>
+<text x="291.1" y="185" font-size="12" font-weight="600" fill="currentColor">34.2</text>
+<text x="0" y="219" font-size="12" fill="currentColor">small · Vulkan 12 threads</text>
+<rect x="170" y="204" width="40.4" height="20" rx="3" fill="#38bdf8"/>
+<text x="218.4" y="219" font-size="12" font-weight="600" fill="currentColor">12.2</text>
+<line x1="170" y1="24" x2="170" y2="232" stroke="currentColor" stroke-opacity="0.25"/>
+<text x="0" y="266" font-size="12" fill="currentColor" opacity="0.7">Grey: CPU AVX2 · Blue: Vulkan (GTX 1060 3GB)</text>
+      </svg>
+    </figure>
+
+    <h3>medium stage timings</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Configuration</th><th class="num">encode</th><th class="num">batchd (decode loop)</th><th class="num">prompt</th><th class="num">total</th></tr>
+      <tr><td>CPU 4 threads</td><td class="num">63.8 s / 7 runs</td><td class="num">64.2 s / 3419 runs</td><td class="num">7.3 s / 1025 runs</td><td class="num">139.1 s</td></tr>
+      <tr><td>CPU 12 threads</td><td class="num">38.0 s / 7 runs</td><td class="num">51.0 s / 3419 runs</td><td class="num">4.9 s / 1025 runs</td><td class="num">97.5 s</td></tr>
+      <tr><td>Vulkan 12 threads</td><td class="num">14.1 s / 7 runs</td><td class="num">44.6 s / 3419 runs</td><td class="num">1.8 s / 1025 runs</td><td class="num">65.8 s</td></tr>
+      <tr><td>Vulkan 12 threads (repeat)</td><td class="num">12.1 s / 7 runs</td><td class="num">42.4 s / 3419 runs</td><td class="num">1.7 s / 1025 runs</td><td class="num">60.6 s</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>Analysis</h2>
+    <h3>CPU threads: the 4-thread default is the main waste</h3>
+    <p>whisper.cpp defaults <code>n_threads</code> to 4 (<code>min(4, hardware concurrency)</code>). On a 6C/12T i5-12490F, raising it to 12 cuts medium from 139.1 s to 97.5 s (−30%), with the encode stage dropping from 63.8 s to 38.0 s. Twelve threads beat six (114.1 s), so ggml's REPACK/FMA kernels do benefit from SMT here.</p>
+    <p>This is the only performance change that reaches the shipped CPU build.</p>
+
+    <h3>Vulkan: the gain is all in the encoder</h3>
+    <p>The GPU drops encode from 38.0 s to 12.1–14.1 s (≈3×), but <code>batchd</code> — the per-token decode loop — only falls from 51.0 s to 42.4 s (≈1.2×). Whisper's encoder is one big matrix multiplication, which suits the GPU; each decoder step is a tiny batch, so Vulkan submission/synchronisation overhead eats the parallelism.</p>
+    <ul>
+      <li>small (encoder-heavy) gains 2.8× on GPU;</li>
+      <li>medium (decoder-heavy) gains 1.6×;</li>
+      <li>further Vulkan gains on medium must come from batching/beam tuning, not more GPU.</li>
+    </ul>
+
+    <h3>VRAM: medium is not viable on a 3 GB card</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Model</th><th class="num">Weights</th><th class="num">Peak VRAM</th><th class="num">Headroom</th></tr>
+      <tr><td>medium</td><td class="num">1462.7 MiB</td><td class="num">2807 MiB</td><td class="num">265 MiB</td></tr>
+      <tr><td>small</td><td class="num">465.0 MiB</td><td class="num">1700 MiB</td><td class="num">1372 MiB</td></tr>
+    </table></div>
+    <p><code>fp16: 0</code> means this driver/device exposes no Vulkan shader float16, so weights and activations stay fp32 — the footprint is more conservative than the numbers usually quoted on 24 GB cards. 2807/3072 MiB leaves 265 MiB for desktop composition and other apps; any WDDM spill makes inference slower than pure CPU. This is exactly what <code>GpuPolicy</code> encodes: <b>offload only when the model provably fits. On 3 GB, medium stays on the CPU and small may use the GPU.</b></p>
+
+    <h3>Size: the GPU binary cannot enter the current installer</h3>
+    <p>The Vulkan build embeds every shader variant: the Release executable is 53.2 MiB, while the current installer (Inter fonts + all AI runtimes) is 78.7 MiB against a 100 MiB budget. Shipping it would land around 131 MiB.</p>
+  </section>
+
+  <section class="block">
+    <h2>Product decisions</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Decision</th><th>Rationale</th></tr>
+      <tr><td>Windows passes <code>-t &lt;logical cores, capped at 16&gt;</code></td><td>30% faster medium on the same machine, no new dependency</td></tr>
+      <tr><td>macOS keeps its arguments</td><td>Preserve existing behaviour (Metal runtimes and defaults differ)</td></tr>
+      <tr><td>Installer stays CPU-only</td><td>53.2 MiB binary + insufficient VRAM for medium on 3 GB</td></tr>
+      <tr><td>GPU build stays experimental</td><td>Reproducible with <code>bench_whisper.ps1</code>; revisit with trimmed shader variants or a separate GPU package</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>Reproduction</h2>
+    <div class="table-scroll"><pre><code># CPU baseline (the installer binary)
+scripts\windows\bench_whisper.ps1 `
+  -Cli runtimes-windows\whisper\whisper-cli.exe `
+  -Model D:\Dublane\data\models\ggml-medium.bin `
+  -Audio &lt;path&gt;\aepyx.wav -Threads 12 -Label 'medium CPU t12'
+
+# Vulkan (local build)
+cmake -S &lt;whisper.cpp&gt; -B &lt;build-vulkan&gt; -G "Visual Studio 18 2026" -A x64 `
+  -DGGML_VULKAN=ON -DGGML_NATIVE=ON -DCMAKE_PREFIX_PATH=$env:VULKAN_SDK `
+  -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+cmake --build &lt;build-vulkan&gt; --config Release --target whisper-cli
+
+scripts\windows\bench_whisper.ps1 `
+  -Cli &lt;build-vulkan&gt;\bin\Release\whisper-cli.exe `
+  -Model D:\Dublane\data\models\ggml-medium.bin `
+  -Audio &lt;path&gt;\aepyx.wav -Threads 12 -Label 'medium Vulkan t12'
+
+# CPU control inside the same binary
+scripts\windows\bench_whisper.ps1 `
+  -Cli &lt;build-vulkan&gt;\bin\Release\whisper-cli.exe `
+  -Model D:\Dublane\data\models\ggml-medium.bin `
+  -Audio &lt;path&gt;\aepyx.wav -Threads 12 -ExtraArgs '-ng' -Label 'medium Vulkan -ng'</code></pre></div>
+  </section>
+
+  <section class="block">
+    <h2>Appendix: raw timings (medium)</h2>
+    <p>CPU, 4 threads:</p>
+    <div class="table-scroll"><pre><code>encode time  = 63765.30 ms / 7 runs ( 9109.33 ms per run)
+decode time  =   262.03 ms / 4 runs (   65.51 ms per run)
+batchd time  = 64213.27 ms / 3419 runs ( 18.78 ms per run)
+prompt time  =  7291.32 ms / 1025 runs (  7.11 ms per run)
+total time   = 139050.94 ms</code></pre></div>
+    <p>Vulkan, 12 threads (the repeat run):</p>
+    <div class="table-scroll"><pre><code>encode time  = 12071.43 ms / 7 runs ( 1724.49 ms per run)
+batchd time  = 42422.15 ms / 3419 runs ( 12.41 ms per run)
+prompt time  =  1784.18 ms / 1025 runs (  1.74 ms per run)
+total time   =  60589.56 ms</code></pre></div>
+    <p>Device information:</p>
+    <div class="table-scroll"><pre><code>ggml_vulkan: 0 = NVIDIA GeForce GTX 1060 3GB (NVIDIA) | uma: 0 | fp16: 0 | bf16: 0 | fp4: 0 | warp size: 32
+whisper_model_load: Vulkan0 total size = 1533.14 MB
+system_info: n_threads = 12 / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | OPENMP = 1 | REPACK = 1</code></pre></div>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../../">Home</a>
+      <a href="../../../../pricing.html">Pricing</a>
+      <a href="../../../../privacy.html">Privacy</a>
+      <a href="../../../../terms.html">Terms</a>
+      <a href="../../../../refund.html">Refunds</a>
+      <a href="../../../../aup.html">Acceptable use</a>
+      <a href="../../../../help/">User guide</a>
+      <a href="../../">Reports</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

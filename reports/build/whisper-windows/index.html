@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>whisper.cpp 速度实测：CPU 线程与 Vulkan（Windows）· Dublane</title>
+<meta name="description" content="Windows x64 上 whisper.cpp 1.9.3 的实测：medium / small 在 CPU 4/6/12 线程与 GTX 1060 3GB Vulkan 下的墙钟、RTF、显存，以及为什么 GPU 版暂不随安装包发布。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/build/whisper-windows/">
+<link rel="icon" href="../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/build/whisper-windows/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/build/whisper-windows/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/build/whisper-windows/">
+<script src="../../../assets/lang.js"></script>
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../" data-home-link data-home-en="../../../" data-home-zh="../../../zh/">Dublane <span>video dubbing editor</span></a>
+    <nav>
+      <a href="../../../">首页</a>
+      <a href="../../../zh/pricing.html">价格</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../../#support">支持</a>
+      <a href="../../" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a class="" href="../../en/build/whisper-windows/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">首页</a><span class="sep">/</span><a href="../../">技术调研</a><span class="sep">/</span><a href="../">包体与运行时</a><span class="sep">/</span><span aria-current="page">whisper.cpp 速度实测</span></nav>
+
+  <section class="hero report-hero">
+    <h1>whisper.cpp 速度实测：CPU 线程与 Vulkan</h1>
+    <p class="lede">同一段 169.2 秒参考音频跑 10 组配置：CPU 默认 4 线程对 6 / 12 线程、GTX 1060 3GB 上的 Vulkan，以及同一 Vulkan 二进制的 CPU 对照。结论是 CPU 版应显式指定线程数，GPU 版暂不随安装包发布。</p>
+    <ul class="tags"><li class="tag tag--accent">whisper.cpp 1.9.3</li><li class="tag">GGML_VULKAN</li><li class="tag">i5-12490F · GTX 1060 3GB</li><li class="tag">Windows x64</li><li class="tag">RTF 0.07×–0.82×</li></ul>
+  </section>
+
+  <section class="block">
+    <h2>摘要</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>场景</th><th class="num">墙钟（169.2 s 音频）</th><th class="num">RTF</th><th class="num">相对于默认 CPU</th></tr>
+      <tr><td>medium · CPU 4 线程（whisper 默认）</td><td class="num">139.1 s</td><td class="num">0.82×</td><td class="num">1.00×</td></tr>
+      <tr><td>medium · CPU 12 线程</td><td class="num">97.5 s</td><td class="num">0.58×</td><td class="num">1.43×</td></tr>
+      <tr><td>medium · Vulkan 12 线程</td><td class="num">60.8 s</td><td class="num">0.36×</td><td class="num">2.29×</td></tr>
+      <tr><td>small · CPU 4 线程（默认）</td><td class="num">46.2 s</td><td class="num">0.27×</td><td class="num">1.00×</td></tr>
+      <tr><td>small · CPU 12 线程</td><td class="num">34.2 s</td><td class="num">0.20×</td><td class="num">1.35×</td></tr>
+      <tr><td>small · Vulkan 12 线程</td><td class="num">12.2 s</td><td class="num">0.07×</td><td class="num">3.79×</td></tr>
+    </table></div>
+    <p class="hint">RTF = 推理时间 ÷ 音频时长，越小越快；0.36× 即 2.8 倍实时。</p>
+    <p>产品层面的三个决定：</p>
+    <ol>
+      <li>Windows 版 <code>WhisperService</code> 传 <code>-t &lt;逻辑核心数，上限 16&gt;</code>；macOS 参数保持原样。</li>
+      <li>标准安装包继续只带 CPU（AVX2）构建。</li>
+      <li>GPU 版留在实验分支：体积与显存两条硬约束都不满足当前 100 MB 安装包预算。</li>
+    </ol>
+  </section>
+
+  <section class="block">
+    <h2>测试环境</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>项目</th><th>配置</th></tr>
+      <tr><td>操作系统</td><td>Windows 10 IoT Enterprise LTSC 21H2（10.0.19044）</td></tr>
+      <tr><td>CPU</td><td>Intel Core i5-12490F，6 核 12 线程，3.0 GHz</td></tr>
+      <tr><td>内存</td><td class="num">15.8 GB</td></tr>
+      <tr><td>GPU</td><td>NVIDIA GeForce GTX 1060 3GB（<span class="num">3072 MiB</span>）</td></tr>
+      <tr><td>显卡驱动</td><td>581.80</td></tr>
+      <tr><td>Vulkan</td><td>实例 1.4.350，设备 API 1.4.312，驱动报告 <code>fp16: 0</code></td></tr>
+      <tr><td>编译器</td><td>MSVC 14.51（Visual Studio 18 2026）</td></tr>
+      <tr><td>CMake</td><td>4.4.0-rc2</td></tr>
+      <tr><td>运行时</td><td>whisper.cpp 1.9.3，Release，<code>GGML_NATIVE=ON</code>（AVX2 / F16C / FMA）</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>方法</h2>
+    <h3>素材</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>素材</th><th>说明</th></tr>
+      <tr><td>音频</td><td><code>aepyx.wav</code>（silero-vad 仓库示例），16 kHz / 单声道 / 16-bit，<span class="num">169.15 s</span></td></tr>
+      <tr><td>模型 small</td><td><code>ggml-small.bin</code>，<span class="num">465.0 MiB</span></td></tr>
+      <tr><td>模型 medium</td><td><code>ggml-medium.bin</code>，<span class="num">1462.7 MiB</span></td></tr>
+    </table></div>
+    <p>音频与应用实际送进 whisper 的格式一致（16 kHz 单声道 WAV），不经过 ffmpeg 重采样，排除转码开销。</p>
+
+    <h3>二进制</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>二进制</th><th>来源</th><th class="num">大小</th></tr>
+      <tr><td>CPU</td><td>安装包里的 <code>whisper-cli.exe</code>，whisper.cpp 1.9.3 + MSVC，单文件静态链接</td><td class="num">1.9 MiB</td></tr>
+      <tr><td>Vulkan</td><td>同源码树本地构建，CMake 参数见下方</td><td class="num">53.2 MiB</td></tr>
+    </table></div>
+    <p>Vulkan 构建参数：</p>
+    <div class="table-scroll"><pre><code>cmake -S &lt;whisper.cpp&gt; -B &lt;build-vulkan&gt; -G "Visual Studio 18 2026" -A x64 `
+  -DGGML_VULKAN=ON -DGGML_NATIVE=ON -DCMAKE_PREFIX_PATH=$env:VULKAN_SDK
+cmake --build &lt;build-vulkan&gt; --config Release --target whisper-cli</code></pre></div>
+    <p>两者命令行完全一致，只有后端不同；Vulkan 版额外用 <code>-ng</code>（<code>--no-gpu</code>）跑一组 CPU 对照，验证「同一二进制的 CPU 路径」与纯 CPU 构建等价。</p>
+
+    <h3>指标</h3>
+    <ul>
+      <li><b>墙钟</b>：PowerShell <code>Stopwatch</code> 包住整个进程；</li>
+      <li><b>whisper 总时长</b>：<code>whisper_print_timings: total time</code>，与墙钟差 &lt; 0.5 s；</li>
+      <li><b>RTF</b>：<code>total time / 169.15</code>；</li>
+      <li><b>显存峰值</b>：运行期间每 120–150 ms 采样一次 <code>nvidia-smi --query-gpu=memory.used</code>，取最大值（含桌面合成占用）。</li>
+    </ul>
+    <div class="table-scroll"><pre><code>scripts\windows\bench_whisper.ps1 `
+  -Cli &lt;whisper-cli.exe&gt; -Model &lt;ggml-*.bin&gt; -Audio &lt;wav&gt; `
+  -Threads 12 [-ExtraArgs '-ng'] -Label 'medium Vulkan 12t'</code></pre></div>
+    <div class="callout">
+      <b>关于 <code>-fa</code>：</b>whisper.cpp 1.9.3 的 <code>flash_attn</code> 默认为 <code>true</code>（<code>-h</code> 打印 <code>[true]</code>），所以 <code>-fa</code> 只是显式重复默认值。下文两次 Vulkan medium 的差异（65.8 s vs 60.6 s）是同一配置的运行波动，不是 flash attention 的收益。3 GB 卡上的波动不小：small 同一配置另一次复跑是 15.0 s（表中为 12.4 s），因此低于约 20% 的差异不应按性能结论解读。
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>结果</h2>
+    <h3>总表</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th class="num">#</th><th>模型</th><th>二进制</th><th class="num">线程</th><th class="num">墙钟</th><th class="num">whisper total</th><th class="num">RTF</th><th>显存峰值</th></tr>
+      <tr><td class="num">1</td><td>medium</td><td>CPU AVX2</td><td class="num">4（默认）</td><td class="num">139.1 s</td><td class="num">139.05 s</td><td class="num">0.82×</td><td>—</td></tr>
+      <tr><td class="num">2</td><td>medium</td><td>CPU AVX2</td><td class="num">6</td><td class="num">114.1 s</td><td class="num">114.10 s</td><td class="num">0.67×</td><td>—</td></tr>
+      <tr><td class="num">3</td><td>medium</td><td>CPU AVX2</td><td class="num">12</td><td class="num">97.5 s</td><td class="num">97.49 s</td><td class="num">0.58×</td><td>—</td></tr>
+      <tr><td class="num">4</td><td>medium</td><td>Vulkan</td><td class="num">12</td><td class="num">65.8 s</td><td class="num">65.80 s</td><td class="num">0.39×</td><td>—</td></tr>
+      <tr><td class="num">5</td><td>medium</td><td>Vulkan（重复）</td><td class="num">12</td><td class="num">60.8 s</td><td class="num">60.59 s</td><td class="num">0.36×</td><td class="num">2807 / 3072 MiB</td></tr>
+      <tr><td class="num">6</td><td>medium</td><td>Vulkan <code>-ng</code></td><td class="num">12</td><td class="num">98.0 s</td><td class="num">97.66 s</td><td class="num">0.58×</td><td>—</td></tr>
+      <tr><td class="num">7</td><td>small</td><td>CPU AVX2</td><td class="num">4（默认）</td><td class="num">46.3 s</td><td class="num">46.20 s</td><td class="num">0.27×</td><td>—</td></tr>
+      <tr><td class="num">8</td><td>small</td><td>CPU AVX2</td><td class="num">12</td><td class="num">34.3 s</td><td class="num">34.20 s</td><td class="num">0.20×</td><td>—</td></tr>
+      <tr><td class="num">9</td><td>small</td><td>Vulkan</td><td class="num">12</td><td class="num">12.2 s</td><td class="num">12.20 s</td><td class="num">0.07×</td><td>—</td></tr>
+      <tr><td class="num">10</td><td>small</td><td>Vulkan（重复）</td><td class="num">12</td><td class="num">12.4 s</td><td class="num">12.39 s</td><td class="num">0.07×</td><td class="num">1700 / 3072 MiB</td></tr>
+    </table></div>
+
+    <figure>
+      <svg viewBox="0 0 720 300" width="100%" role="img" aria-label="处理 169.2 秒音频的墙钟时间：medium CPU 4/12 线程为 139.1/97.5 秒，Vulkan 60.8 秒；small CPU 4/12 线程为 46.2/34.2 秒，Vulkan 12.2 秒" style="max-width:100%;height:auto">
+<text x="0" y="14" font-size="13" fill="currentColor" opacity="0.7">墙钟时间（秒，169.2 s 音频，越短越好）</text>
+<text x="0" y="49" font-size="12" fill="currentColor">medium · CPU 4 线程</text>
+<rect x="170" y="34" width="460.0" height="20" rx="3" fill="#94a3b8"/>
+<text x="638.0" y="49" font-size="12" font-weight="600" fill="currentColor">139.1</text>
+<text x="0" y="83" font-size="12" fill="currentColor">medium · CPU 12 线程</text>
+<rect x="170" y="68" width="322.4" height="20" rx="3" fill="#cbd5e1"/>
+<text x="500.4" y="83" font-size="12" font-weight="600" fill="currentColor">97.5</text>
+<text x="0" y="117" font-size="12" fill="currentColor">medium · Vulkan 12 线程</text>
+<rect x="170" y="102" width="201.1" height="20" rx="3" fill="#0ea5e9"/>
+<text x="379.1" y="117" font-size="12" font-weight="600" fill="currentColor">60.8</text>
+<text x="0" y="151" font-size="12" fill="currentColor">small · CPU 4 线程</text>
+<rect x="170" y="136" width="152.8" height="20" rx="3" fill="#94a3b8"/>
+<text x="330.8" y="151" font-size="12" font-weight="600" fill="currentColor">46.2</text>
+<text x="0" y="185" font-size="12" fill="currentColor">small · CPU 12 线程</text>
+<rect x="170" y="170" width="113.1" height="20" rx="3" fill="#cbd5e1"/>
+<text x="291.1" y="185" font-size="12" font-weight="600" fill="currentColor">34.2</text>
+<text x="0" y="219" font-size="12" fill="currentColor">small · Vulkan 12 线程</text>
+<rect x="170" y="204" width="40.4" height="20" rx="3" fill="#38bdf8"/>
+<text x="218.4" y="219" font-size="12" font-weight="600" fill="currentColor">12.2</text>
+<line x1="170" y1="24" x2="170" y2="232" stroke="currentColor" stroke-opacity="0.25"/>
+<text x="0" y="266" font-size="12" fill="currentColor" opacity="0.7">灰色：CPU AVX2 · 蓝色：Vulkan（GTX 1060 3GB）</text>
+      </svg>
+    </figure>
+
+    <h3>medium 的阶段耗时</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>配置</th><th class="num">encode</th><th class="num">batchd（解码循环）</th><th class="num">prompt</th><th class="num">total</th></tr>
+      <tr><td>CPU 4 线程</td><td class="num">63.8 s / 7 次</td><td class="num">64.2 s / 3419 次</td><td class="num">7.3 s / 1025 次</td><td class="num">139.1 s</td></tr>
+      <tr><td>CPU 12 线程</td><td class="num">38.0 s / 7 次</td><td class="num">51.0 s / 3419 次</td><td class="num">4.9 s / 1025 次</td><td class="num">97.5 s</td></tr>
+      <tr><td>Vulkan 12 线程</td><td class="num">14.1 s / 7 次</td><td class="num">44.6 s / 3419 次</td><td class="num">1.8 s / 1025 次</td><td class="num">65.8 s</td></tr>
+      <tr><td>Vulkan 12 线程（重复）</td><td class="num">12.1 s / 7 次</td><td class="num">42.4 s / 3419 次</td><td class="num">1.7 s / 1025 次</td><td class="num">60.6 s</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>分析</h2>
+    <h3>CPU 线程数：默认 4 线程是主要浪费</h3>
+    <p>whisper.cpp 的 <code>n_threads</code> 默认是 4（<code>min(4, 硬件线程)</code>）。在 6C/12T 的 i5-12490F 上，把线程数提到 12 让 medium 从 139.1 s 降到 97.5 s（−30%），encode 阶段从 63.8 s 降到 38.0 s。12 线程优于 6 线程（114.1 s），说明 ggml 的重排（REPACK）与 FMA 内核能从超线程拿到额外吞吐。</p>
+    <p>这条对安装包里的 CPU 版直接生效，也是本次唯一进入产品的性能改动。</p>
+
+    <h3>Vulkan：收益全部来自 encoder</h3>
+    <p>GPU 把 encode 从 38.0 s 压到 12.1–14.1 s（约 3×），但 <code>batchd</code>（逐 token 的解码循环）只从 51.0 s 降到 42.4 s（约 1.2×）。原因是 whisper 的编码器是一次大的矩阵乘，适合 GPU；解码器每一步 batch 很小，Vulkan 提交与同步开销吃掉了并行收益。</p>
+    <ul>
+      <li>small（编码占比更高）GPU 收益 2.8×；</li>
+      <li>medium（解码占比更高）GPU 收益 1.6×；</li>
+      <li>想继续提速 Vulkan medium，应该从批处理 / beam 参数入手，而不是继续堆 GPU。</li>
+    </ul>
+
+    <h3>显存：3 GB 卡上 medium 不合格</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>模型</th><th class="num">权重</th><th class="num">峰值显存</th><th class="num">剩余</th></tr>
+      <tr><td>medium</td><td class="num">1462.7 MiB</td><td class="num">2807 MiB</td><td class="num">265 MiB</td></tr>
+      <tr><td>small</td><td class="num">465.0 MiB</td><td class="num">1700 MiB</td><td class="num">1372 MiB</td></tr>
+    </table></div>
+    <p><code>fp16: 0</code> 表示该驱动/设备没有暴露 Vulkan shader float16，权重与激活按 fp32 驻留，显存占用比 24 GB 卡上的常见数据更保守。2807/3072 MiB 意味着只剩 265 MiB 给桌面合成、浏览器和其它应用；一旦触发 WDDM 显存溢出，推理会明显慢于纯 CPU。这正是 <code>GpuPolicy</code>「按模型大小 + 预留判断、放不下就留 CPU」的现实依据：<b>medium 在 3 GB 卡上应走 CPU，small 可以走 GPU。</b></p>
+
+    <h3>体积：GPU 二进制无法进入当前安装包</h3>
+    <p>Vulkan 版把全部着色器变体内嵌进 exe，Release 产物 53.2 MiB，而当前安装包（含 Inter 字体与全部 AI 运行时）是 78.7 MiB，预算是 100 MiB。直接加入会到约 131 MiB，超出分发上限。</p>
+  </section>
+
+  <section class="block">
+    <h2>产品决策</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>决策</th><th>依据</th></tr>
+      <tr><td>Windows 传 <code>-t &lt;逻辑核心数，上限 16&gt;</code></td><td>同一台机器 medium 快 30%，无额外依赖</td></tr>
+      <tr><td>macOS 不传 <code>-t</code></td><td>保持既有行为（macOS 端另有 Metal 运行时与默认值）</td></tr>
+      <tr><td>安装包继续 CPU-only</td><td>53.2 MiB 体积 + 3 GB 卡 medium 显存不足</td></tr>
+      <tr><td>GPU 版保留在实验构建</td><td><code>bench_whisper.ps1</code> 可复现；等裁剪着色器变体或单独 GPU 包</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>复现</h2>
+    <div class="table-scroll"><pre><code># CPU 基线（安装包二进制）
+scripts\windows\bench_whisper.ps1 `
+  -Cli runtimes-windows\whisper\whisper-cli.exe `
+  -Model D:\Dublane\data\models\ggml-medium.bin `
+  -Audio &lt;path&gt;\aepyx.wav -Threads 12 -Label 'medium CPU t12'
+
+# Vulkan（本地构建）
+cmake -S &lt;whisper.cpp&gt; -B &lt;build-vulkan&gt; -G "Visual Studio 18 2026" -A x64 `
+  -DGGML_VULKAN=ON -DGGML_NATIVE=ON -DCMAKE_PREFIX_PATH=$env:VULKAN_SDK `
+  -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+cmake --build &lt;build-vulkan&gt; --config Release --target whisper-cli
+
+scripts\windows\bench_whisper.ps1 `
+  -Cli &lt;build-vulkan&gt;\bin\Release\whisper-cli.exe `
+  -Model D:\Dublane\data\models\ggml-medium.bin `
+  -Audio &lt;path&gt;\aepyx.wav -Threads 12 -Label 'medium Vulkan t12'
+
+# 同一二进制的 CPU 对照
+scripts\windows\bench_whisper.ps1 `
+  -Cli &lt;build-vulkan&gt;\bin\Release\whisper-cli.exe `
+  -Model D:\Dublane\data\models\ggml-medium.bin `
+  -Audio &lt;path&gt;\aepyx.wav -Threads 12 -ExtraArgs '-ng' -Label 'medium Vulkan -ng'</code></pre></div>
+  </section>
+
+  <section class="block">
+    <h2>附录：原始 timings（medium）</h2>
+    <p>CPU 4 线程：</p>
+    <div class="table-scroll"><pre><code>encode time  = 63765.30 ms / 7 runs ( 9109.33 ms per run)
+decode time  =   262.03 ms / 4 runs (   65.51 ms per run)
+batchd time  = 64213.27 ms / 3419 runs ( 18.78 ms per run)
+prompt time  =  7291.32 ms / 1025 runs (  7.11 ms per run)
+total time   = 139050.94 ms</code></pre></div>
+    <p>Vulkan 12 线程（重复那一次）：</p>
+    <div class="table-scroll"><pre><code>encode time  = 12071.43 ms / 7 runs ( 1724.49 ms per run)
+batchd time  = 42422.15 ms / 3419 runs ( 12.41 ms per run)
+prompt time  =  1784.18 ms / 1025 runs (  1.74 ms per run)
+total time   =  60589.56 ms</code></pre></div>
+    <p>设备信息：</p>
+    <div class="table-scroll"><pre><code>ggml_vulkan: 0 = NVIDIA GeForce GTX 1060 3GB (NVIDIA) | uma: 0 | fp16: 0 | bf16: 0 | fp4: 0 | warp size: 32
+whisper_model_load: Vulkan0 total size = 1533.14 MB
+system_info: n_threads = 12 / 12 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | OPENMP = 1 | REPACK = 1</code></pre></div>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../">首页</a>
+      <a href="../../../zh/pricing.html">价格</a>
+      <a href="../../../privacy.html">Privacy</a>
+      <a href="../../../terms.html">Terms</a>
+      <a href="../../../refund.html">Refunds</a>
+      <a href="../../../aup.html">Acceptable use</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>

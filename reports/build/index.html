@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>包体与 VAD 技术调研 · Dublane</title>
-<meta name="description" content="把 PyTorch VAD 换成 ggml Silero 的实测：分段边界对比，以及 DMG 从 273 MB 降到 79 MB。">
+<title>包体与运行时技术调研 · Dublane</title>
+<meta name="description" content="把 PyTorch VAD 换成 ggml Silero 的实测，以及 whisper.cpp 在 Windows 上 CPU 线程与 Vulkan 的速度、显存与发布决策。">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://dublane.pages.dev/reports/build/">
 <link rel="icon" href="../../assets/brand/icon.png">
@@ -28,16 +28,19 @@
       <span class="lang"><a class="on" href="./">中文</a><a class="" href="../en/build/">EN</a></span>
     </nav>
   </header>
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../">首页</a><span class="sep">/</span><a href="../">技术调研</a><span class="sep">/</span><span aria-current="page">包体与 VAD</span></nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../">首页</a><span class="sep">/</span><a href="../">技术调研</a><span class="sep">/</span><span aria-current="page">包体与运行时</span></nav>
 
   <section class="hero report-hero">
-    <h1>包体与 VAD 技术调研</h1>
-    <p class="lede">发行包有一半体积来自两个「重资产」：PyTorch 版 VAD 和 demucs 权重。这里记录替换前后的实测数据，以及分段结果是否真的等价。</p>
-    <ul class="tags"><li class="tag tag--accent">Silero VAD v6.2.0</li><li class="tag">whisper.cpp · ggml</li><li class="tag">DMG 273 → 79 MB</li><li class="tag">Apple M3</li></ul>
+    <h1>包体与运行时技术调研</h1>
+    <p class="lede">发行包体积和端上推理速度是同一件事的两面：VAD 换引擎把 DMG 从 273 MB 压到 79 MB，whisper.cpp 的线程数与 GPU 后端决定转写要跑多久。这里记录两者的实测与最终决策。</p>
+    <ul class="tags"><li class="tag tag--accent">Silero VAD v6.2.0</li><li class="tag">whisper.cpp 1.9.3</li><li class="tag">DMG 273 → 79 MB</li><li class="tag">Vulkan · GTX 1060 3GB</li></ul>
   </section>
 
   <section class="block">
-    <div class="grid"><a class="card zone-card" href="vad-ggml/"><h3>VAD 换引擎：PyTorch → ggml <span class="count">6 个样本</span></h3><p>381 MB 的 PyTorch 闭包换成 0.9 MB 的 ggml Silero：同代权重、真实音频分段对比、唯一的 226 ms 起音差异，以及 DMG 体积实测。</p><div class="more">阅读报告</div></a></div>
+    <div class="grid">
+      <a class="card zone-card" href="vad-ggml/"><h3>VAD 换引擎：PyTorch → ggml <span class="count">6 个样本</span></h3><p>381 MB 的 PyTorch 闭包换成 0.9 MB 的 ggml Silero：同代权重、真实音频分段对比、唯一的 226 ms 起音差异，以及 DMG 体积实测。</p><div class="more">阅读报告</div></a>
+      <a class="card zone-card" href="whisper-windows/"><h3>whisper.cpp 速度实测 <span class="count">10 组配置</span></h3><p>默认 4 线程对 12 线程、Vulkan 在 3 GB 卡上的实际收益与显存占用，以及为什么 GPU 版暂不随安装包发布。</p><div class="more">阅读报告</div></a>
+    </div>
   </section>
 
   <section class="block">
@@ -49,9 +52,16 @@
       <tr><td>DMG（1.1.9）</td><td class="num">273.4 MB</td><td class="num">78.7 MB</td></tr>
     </table></div>
     <p class="hint">体积数据来自本机打包实测（Apple M3 / macOS 26 / Xcode 26）；UDZO 与 ULFO 两种压缩都有记录。</p>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>whisper.cpp（169.2 s 音频）</th><th class="num">墙钟</th><th class="num">RTF</th></tr>
+      <tr><td>medium · CPU 4 线程（默认）</td><td class="num">139.1 s</td><td class="num">0.82×</td></tr>
+      <tr><td>medium · CPU 12 线程</td><td class="num">97.5 s</td><td class="num">0.58×</td></tr>
+      <tr><td>small · Vulkan 12 线程</td><td class="num">12.2 s</td><td class="num">0.07×</td></tr>
+    </table></div>
+    <p class="hint">速度数据来自 Windows 10 IoT Enterprise 机器（i5-12490F / 16 GB / GTX 1060 3GB），详见 whisper 报告。</p>
   </section>
 
-  <p><a class="btn" href="vad-ggml/">阅读报告</a></p>
+  <p><a class="btn" href="vad-ggml/">阅读 VAD 报告</a> <a class="btn" href="whisper-windows/">阅读 whisper 报告</a></p>
 
   <footer class="site">
     <div class="links">

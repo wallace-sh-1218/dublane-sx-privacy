@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Build &amp; VAD research · Dublane</title>
-<meta name="description" content="Replacing the PyTorch VAD with ggml Silero: segment comparison and a DMG that drops from 273 MB to 79 MB.">
+<title>Build &amp; runtime research · Dublane</title>
+<meta name="description" content="Replacing the PyTorch VAD with ggml Silero, plus whisper.cpp on Windows: CPU threads, Vulkan speed, VRAM and the shipping decision.">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://dublane.pages.dev/reports/en/build/">
 <link rel="icon" href="../../../assets/brand/icon.png">
@@ -28,16 +28,19 @@
       <span class="lang"><a class="" href="../../build/">中文</a><a class="on" href="./">EN</a></span>
     </nav>
   </header>
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><span aria-current="page">Build &amp; VAD</span></nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">Home</a><span class="sep">/</span><a href="../../">Reports</a><span class="sep">/</span><span aria-current="page">Build &amp; runtime</span></nav>
 
   <section class="hero report-hero">
-    <h1>Build &amp; VAD research</h1>
-    <p class="lede">Half of the download came from two heavyweight assets: the PyTorch VAD and the demucs weights. These pages record the measurements before and after the swap, and whether the segments really stayed the same.</p>
-    <ul class="tags"><li class="tag tag--accent">Silero VAD v6.2.0</li><li class="tag">whisper.cpp · ggml</li><li class="tag">DMG 273 → 79 MB</li><li class="tag">Apple M3</li></ul>
+    <h1>Build &amp; runtime research</h1>
+    <p class="lede">Installer size and on-device inference speed are two sides of the same budget: swapping the VAD engine took the DMG from 273 MB to 79 MB, while whisper.cpp's thread count and GPU backend decide how long a transcription runs. These pages record both measurements and the decisions that followed.</p>
+    <ul class="tags"><li class="tag tag--accent">Silero VAD v6.2.0</li><li class="tag">whisper.cpp 1.9.3</li><li class="tag">DMG 273 → 79 MB</li><li class="tag">Vulkan · GTX 1060 3GB</li></ul>
   </section>
 
   <section class="block">
-    <div class="grid"><a class="card zone-card" href="vad-ggml/"><h3>Replacing the VAD engine: PyTorch → ggml <span class="count">6 samples</span></h3><p>A 381 MB PyTorch closure replaced by 0.9 MB of ggml Silero: same-generation weights, real-audio segment comparison, the single 226 ms onset difference, and measured DMG sizes.</p><div class="more">Read the report</div></a></div>
+    <div class="grid">
+      <a class="card zone-card" href="vad-ggml/"><h3>Replacing the VAD engine: PyTorch → ggml <span class="count">6 samples</span></h3><p>A 381 MB PyTorch closure replaced by 0.9 MB of ggml Silero: same-generation weights, real-audio segment comparison, the single 226 ms onset difference, and measured DMG sizes.</p><div class="more">Read the report</div></a>
+      <a class="card zone-card" href="whisper-windows/"><h3>whisper.cpp speed <span class="count">10 configurations</span></h3><p>The default 4 threads against 12, what Vulkan actually buys on a 3 GB card, its VRAM footprint, and why the GPU build does not ship with the installer yet.</p><div class="more">Read the report</div></a>
+    </div>
   </section>
 
   <section class="block">
@@ -49,9 +52,16 @@
       <tr><td>DMG (1.1.9)</td><td class="num">273.4 MB</td><td class="num">78.7 MB</td></tr>
     </table></div>
     <p class="hint">Sizes are measured on this machine (Apple M3 / macOS 26 / Xcode 26); both UDZO and ULFO are recorded.</p>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>whisper.cpp (169.2 s audio)</th><th class="num">Wall clock</th><th class="num">RTF</th></tr>
+      <tr><td>medium · CPU 4 threads (default)</td><td class="num">139.1 s</td><td class="num">0.82×</td></tr>
+      <tr><td>medium · CPU 12 threads</td><td class="num">97.5 s</td><td class="num">0.58×</td></tr>
+      <tr><td>small · Vulkan 12 threads</td><td class="num">12.2 s</td><td class="num">0.07×</td></tr>
+    </table></div>
+    <p class="hint">Speed numbers come from the Windows 10 IoT Enterprise machine (i5-12490F / 16 GB / GTX 1060 3GB); see the whisper report.</p>
   </section>
 
-  <p><a class="btn" href="vad-ggml/">Read the report</a></p>
+  <p><a class="btn" href="vad-ggml/">Read the VAD report</a> <a class="btn" href="whisper-windows/">Read the whisper report</a></p>
 
   <footer class="site">
     <div class="links">
