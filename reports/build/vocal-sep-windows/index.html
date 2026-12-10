@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人声分离实测：Demucs 与 BS-RoFormer（Windows）· Dublane</title>
+<meta name="description" content="Windows x64 上两种人声分离引擎的速度实测：同一段 60 s 44.1 kHz 立体声，demucs.cpp 的单/双线程与 BS-RoFormer 的 Q4/Q8、CPU/CUDA 共 9 组配置的墙钟、RTF、内存与显存；另附 PyTorch 版 demucs 的 GPU 参考（7.8 s，但运行库 4.35 GB），以及为什么 GPU 版进不了安装包。">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://dublane.pages.dev/reports/build/vocal-sep-windows/">
+<link rel="icon" href="../../../assets/brand/icon.png">
+<link rel="alternate" hreflang="zh-CN" href="https://dublane.pages.dev/reports/build/vocal-sep-windows/">
+<link rel="alternate" hreflang="en" href="https://dublane.pages.dev/reports/en/build/vocal-sep-windows/">
+<link rel="alternate" hreflang="x-default" href="https://dublane.pages.dev/reports/en/build/vocal-sep-windows/">
+<script src="../../../assets/lang.js"></script>
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="../../assets/report.css">
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <a class="brand" href="../../../" data-home-link data-home-en="../../../" data-home-zh="../../../zh/">Dublane <span>video dubbing editor</span></a>
+    <nav>
+      <a href="../../../">首页</a>
+      <a href="../../../zh/pricing.html">价格</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../../#support">支持</a>
+      <a href="../../" aria-current="page">技术调研</a>
+      <span class="lang"><a class="on" href="./">中文</a><a class="" href="../../en/build/vocal-sep-windows/">EN</a></span>
+    </nav>
+  </header>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">首页</a><span class="sep">/</span><a href="../../">技术调研</a><span class="sep">/</span><a href="../">包体与运行时</a><span class="sep">/</span><span aria-current="page">人声分离实测</span></nav>
+
+  <section class="hero report-hero">
+    <h1>人声分离实测：Demucs 与 BS-RoFormer</h1>
+    <p class="lede">同一段 60 秒 44.1 kHz 立体声，跑 9 组配置：demucs.cpp 的单/双线程，BS-RoFormer 的 Q4_0 / Q8_0 在 CPU 与 CUDA 上各两档分块。结论是 CPU 上 demucs 仍然最快，而 CUDA 上的 BS-RoFormer 比实时快约 1.8 倍——但它的运行库体积比整个安装包预算还大 8 倍。另有一个参考点：PyTorch 版 demucs 在 GPU 上只要 7.8 s，可它的 torch 运行库有 4.35 GB。</p>
+    <ul class="tags"><li class="tag tag--accent">demucs.cpp 4s-f16</li><li class="tag">BS-RoFormer Q4_0 / Q8_0</li><li class="tag">CUDA 12.9 · GTX 1060 3GB</li><li class="tag">Windows x64</li><li class="tag">RTF 0.13×–7.23×</li><li class="tag">PyTorch GPU 参考 7.8 s</li></ul>
+  </section>
+
+  <section class="block">
+    <h2>摘要</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>场景</th><th class="num">墙钟（60 s 音频）</th><th class="num">RTF</th><th class="num">相对 demucs 单线程</th></tr>
+      <tr><td>demucs · CPU 1 线程</td><td class="num">296.2 s</td><td class="num">4.94×</td><td class="num">1.00×</td></tr>
+      <tr><td>demucs · CPU 2 线程</td><td class="num">236.5 s</td><td class="num">3.94×</td><td class="num">1.25×</td></tr>
+      <tr><td>BS-RoFormer Q4_0 · CPU · 4 s 分块</td><td class="num">433.5 s</td><td class="num">7.23×</td><td class="num">0.68×</td></tr>
+      <tr><td>BS-RoFormer Q4_0 · CPU · 2 s 分块</td><td class="num">386.5 s</td><td class="num">6.44×</td><td class="num">0.77×</td></tr>
+      <tr><td>BS-RoFormer Q8_0 · CPU · 4 s 分块</td><td class="num">389.5 s</td><td class="num">6.49×</td><td class="num">0.76×</td></tr>
+      <tr><td>BS-RoFormer Q4_0 · CUDA · 4 s 分块</td><td class="num">34.0 s</td><td class="num">0.57×</td><td class="num">8.70×</td></tr>
+      <tr><td>BS-RoFormer Q8_0 · CUDA · 4 s 分块</td><td class="num">34.2 s</td><td class="num">0.57×</td><td class="num">8.66×</td></tr>
+      <tr><td>BS-RoFormer Q4_0 · CUDA · 2 s 分块</td><td class="num">30.9 s</td><td class="num">0.51×</td><td class="num">9.59×</td></tr>
+      <tr><td>BS-RoFormer Q8_0 · CUDA · 2 s 分块</td><td class="num">33.9 s</td><td class="num">0.57×</td><td class="num">8.73×</td></tr>
+      <tr><td>demucs · PyTorch · CUDA（参考上限）</td><td class="num">7.8 s</td><td class="num">0.13×</td><td class="num">37.8×</td></tr>
+    </table></div>
+    <p class="hint">RTF = 墙钟 ÷ 音频时长，越小越快；0.51× 约等于 2 倍实时。最后一行是 PyTorch 版 demucs 的 GPU 参考值，不在安装包里，原因见「讨论」。</p>
+    <p>产品层面的三个决定：</p>
+    <ol>
+      <li>默认引擎继续是 demucs：Windows 上它仍是 CPU 里最快的（296 s vs 386–434 s），而且体积最小。</li>
+      <li>BS-RoFormer 保持「用户自带权重」的可选引擎，不下载、不捆绑（权重是 CC BY-NC 4.0）。</li>
+      <li>CUDA 版只作为实验分支存在：<code>cublasLt64_12.dll</code> 单个文件 638 MB，和 100 MB 安装包预算没有交集。</li>
+    </ol>
+  </section>
+
+  <section class="block">
+    <h2>测试环境</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>项目</th><th>配置</th></tr>
+      <tr><td>操作系统</td><td>Windows 10 IoT Enterprise LTSC 21H2（10.0.19044）</td></tr>
+      <tr><td>CPU</td><td>Intel Core i5-12490F，6 核 12 线程，3.0 GHz</td></tr>
+      <tr><td>内存</td><td class="num">15.8 GB</td></tr>
+      <tr><td>GPU</td><td>NVIDIA GeForce GTX 1060 3GB（<span class="num">3072 MiB</span>，compute capability 6.1）</td></tr>
+      <tr><td>显卡驱动</td><td>581.80</td></tr>
+      <tr><td>CUDA 运行库</td><td>cudart 12.9.79 · cuBLAS 12.9.2.10（从 pip wheel 解压，未安装 Toolkit）</td></tr>
+      <tr><td>编译产物</td><td>demucs-cli（安装包内，MinGW 构建）· bs_roformer-cli（上游预编译，MSVC）</td></tr>
+      <tr><td>参考实现</td><td>PyTorch 2.4.1+cu121 · demucs 4.1.0（Python 3.12 虚拟环境，仅用于 GPU 上限参考）</td></tr>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <h2>方法</h2>
+    <h3>素材</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>项目</th><th>值</th></tr>
+      <tr><td>文件</td><td><code>in60s.wav</code>（本站宣传片的音轨，循环后截断）</td></tr>
+      <tr><td>格式</td><td>44.1 kHz / 立体声 / 16-bit PCM（两个引擎要求的输入一致）</td></tr>
+      <tr><td>时长</td><td class="num">60.00 s</td></tr>
+      <tr><td>电平</td><td>RMS −18.3 dBFS，峰值 −4.2 dBFS</td></tr>
+    </table></div>
+    <div class="callout">
+      <b>这段素材是人声主导的旁白，不是歌。</b>两个引擎都把它几乎整体判给人声（demucs 的鼓/贝斯/其他三轨在 −63…−75 dBFS，BS-RoFormer 的人声轨与输入相关系数 0.9996），两者人声轨互相关 0.9995。也就是说：<b>这组数据衡量的是吞吐，不是分离质量</b>。质量对比需要另一段「人声 + 完整伴奏」的素材，本文不做结论。
+    </div>
+
+    <h3>二进制</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>引擎</th><th>来源</th><th class="num">体积</th></tr>
+      <tr><td>demucs-cli / -mt</td><td>安装包内 <code>runtimes\demucs</code>，demucs.cpp + Eigen + OpenMP</td><td class="num">2.8 MB 各</td></tr>
+      <tr><td>BS-RoFormer CPU</td><td>安装包内 <code>runtimes\bsroformer</code>（只有 CPU 后端）</td><td class="num">1.6 MB</td></tr>
+      <tr><td>BS-RoFormer CUDA</td><td>上游 <code>BSRoformer-windows-cuda-12.9.1</code> + CUDA 12.9 运行库</td><td class="num">881 MB</td></tr>
+    </table></div>
+
+    <h3>模型</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>引擎</th><th>文件</th><th class="num">体积</th></tr>
+      <tr><td>demucs</td><td><code>ggml-htdemucs-4s-f16.bin</code>（4 s 分块版，f16）</td><td class="num">80.1 MiB</td></tr>
+      <tr><td>BS-RoFormer fast</td><td><code>becruily_deux-Q4_0.gguf</code></td><td class="num">124.1 MiB</td></tr>
+      <tr><td>BS-RoFormer slow</td><td><code>becruily_deux-Q8_0.gguf</code></td><td class="num">226.6 MB</td></tr>
+    </table></div>
+    <p>demucs 的分块由模型文件决定（4 s）；BS-RoFormer 的分块由 <code>--chunk-size</code> 传入，应用默认 4 s（176400 样本），低内存机器 2 s（88200 样本）。</p>
+
+    <h3>PyTorch 参考（仅 GPU）</h3>
+    <p>为了回答「demucs 换到 GPU 会有多快」，另建一个 Python 3.12 虚拟环境（torch 2.4.1+cu121、PyPI 版 demucs 4.1.0），跑 <code>python -m demucs.separate --two-stems=vocals -n htdemucs -d cuda -j 1</code>：同一份输入、默认 7.8 s 段、3 次取中位（第 1 次预热）。输出人声轨与 demucs.cpp 的结果相关 <b>1.0000</b>（mean|diff| 0.0005），确认是同一个模型。</p>
+    <p class="hint">demucs 4.1 会先向 huggingface.co 查询模型仓库；这台机器直连超时，每次启动要白等约 300 s（WinError 10060），加 <code>HF_HUB_OFFLINE=1</code> 才恢复。这本身就是「torch 版不能直接交给终端用户」的旁证。</p>
+
+    <h3>指标</h3>
+    <ul>
+      <li><b>墙钟</b>：PowerShell <code>Stopwatch</code> 包住整个进程，含模型加载；</li>
+      <li><b>RTF</b>：墙钟 ÷ 60.0；</li>
+      <li><b>峰值内存</b>：运行期间每 250 ms 采样进程 WorkingSet；</li>
+      <li><b>峰值显存</b>：同一间隔采样 <code>nvidia-smi --query-gpu=memory.used</code>，表里同时给出「系统总量」和「扣掉桌面基线 350 MiB 后的本进程占用」；</li>
+      <li><b>重复次数</b>：GPU 与 demucs 双线程各 3 次（第 1 次只作预热，取后两次的中位）；BS-RoFormer CPU 三档各跑 1–2 次，数值稳定性见下文（两次差 0.9 s）。</li>
+    </ul>
+  </section>
+
+  <section class="block">
+    <h2>结果</h2>
+    <h3>墙钟</h3>
+    <figure>
+      <svg viewBox="0 0 720 360" width="100%" role="img" aria-label="处理 60 秒音频的墙钟时间：demucs 单线程 296.2 秒、双线程 236.5 秒；BS-RoFormer CPU 386.5–433.5 秒；BS-RoFormer CUDA 30.9–34.2 秒" style="max-width:100%;height:auto">
+<text x="0" y="14" font-size="13" fill="currentColor" opacity="0.7">墙钟时间（秒，60 s 音频，越短越好）</text>
+<text x="0" y="49" font-size="12" fill="currentColor">demucs · CPU 1 线程</text>
+<rect x="190" y="34" width="290.0" height="20" rx="3" fill="#94a3b8"/>
+<text x="486.0" y="49" font-size="12" font-weight="600" fill="currentColor">296.2</text>
+<text x="0" y="83" font-size="12" fill="currentColor">demucs · CPU 2 线程</text>
+<rect x="190" y="68" width="231.6" height="20" rx="3" fill="#cbd5e1"/>
+<text x="427.6" y="83" font-size="12" font-weight="600" fill="currentColor">236.5</text>
+<text x="0" y="117" font-size="12" fill="currentColor">Q4_0 · CPU · 4 s</text>
+<rect x="190" y="102" width="424.6" height="20" rx="3" fill="#a5b4fc"/>
+<text x="620.6" y="117" font-size="12" font-weight="600" fill="currentColor">433.5</text>
+<text x="0" y="151" font-size="12" fill="currentColor">Q4_0 · CPU · 2 s</text>
+<rect x="190" y="136" width="378.5" height="20" rx="3" fill="#a5b4fc"/>
+<text x="574.5" y="151" font-size="12" font-weight="600" fill="currentColor">386.5</text>
+<text x="0" y="185" font-size="12" fill="currentColor">Q8_0 · CPU · 4 s</text>
+<rect x="190" y="170" width="381.4" height="20" rx="3" fill="#818cf8"/>
+<text x="577.4" y="185" font-size="12" font-weight="600" fill="currentColor">389.5</text>
+<text x="0" y="219" font-size="12" fill="currentColor">Q4_0 · CUDA · 4 s</text>
+<rect x="190" y="204" width="33.3" height="20" rx="3" fill="#0ea5e9"/>
+<text x="229.3" y="219" font-size="12" font-weight="600" fill="currentColor">34.0</text>
+<text x="0" y="253" font-size="12" fill="currentColor">Q8_0 · CUDA · 4 s</text>
+<rect x="190" y="238" width="33.5" height="20" rx="3" fill="#0ea5e9"/>
+<text x="229.5" y="253" font-size="12" font-weight="600" fill="currentColor">34.2</text>
+<text x="0" y="287" font-size="12" fill="currentColor">Q4_0 · CUDA · 2 s</text>
+<rect x="190" y="272" width="30.3" height="20" rx="3" fill="#38bdf8"/>
+<text x="226.3" y="287" font-size="12" font-weight="600" fill="currentColor">30.9</text>
+<text x="0" y="321" font-size="12" fill="currentColor">Q8_0 · CUDA · 2 s</text>
+<rect x="190" y="306" width="33.2" height="20" rx="3" fill="#38bdf8"/>
+<text x="229.2" y="321" font-size="12" font-weight="600" fill="currentColor">33.9</text>
+<line x1="190" y1="24" x2="190" y2="330" stroke="currentColor" stroke-opacity="0.25"/>
+<text x="0" y="348" font-size="12" fill="currentColor" opacity="0.7">灰：demucs · 紫：BS-RoFormer CPU · 蓝：BS-RoFormer CUDA（GTX 1060 3GB）</text>
+      </svg>
+    </figure>
+    <p class="hint">图中没有画 PyTorch demucs 的 7.8 s：它是参考上限、不是可发布配置，混进同一张图容易被当成可选项。</p>
+
+    <h3>内存与显存</h3>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>配置</th><th class="num">峰值内存</th><th class="num">显存（总量 / 本进程）</th></tr>
+      <tr><td>demucs · CPU 1 线程</td><td class="num">1265 MB</td><td class="num">—</td></tr>
+      <tr><td>demucs · CPU 2 线程</td><td class="num">2044 MB</td><td class="num">—</td></tr>
+      <tr><td>Q4_0 · CPU · 4 s</td><td class="num">681 MB</td><td class="num">—</td></tr>
+      <tr><td>Q4_0 · CPU · 2 s</td><td class="num">453 MB</td><td class="num">—</td></tr>
+      <tr><td>Q8_0 · CPU · 4 s</td><td class="num">783 MB</td><td class="num">—</td></tr>
+      <tr><td>Q4_0 · CUDA · 4 s</td><td class="num">568 MB</td><td class="num">1162 / 812 MB</td></tr>
+      <tr><td>Q8_0 · CUDA · 4 s</td><td class="num">572 MB</td><td class="num">1145 / 795 MB</td></tr>
+      <tr><td>Q4_0 · CUDA · 2 s</td><td class="num">481 MB</td><td class="num">835 / 485 MB</td></tr>
+      <tr><td>Q8_0 · CUDA · 2 s</td><td class="num">481 MB</td><td class="num">923 / 573 MB</td></tr>
+    </table></div>
+    <p class="hint">显存总量含桌面合成约 350 MiB，Windows 上这个基线随壁纸、浏览器和播放器浮动。</p>
+  </section>
+
+  <section class="block">
+    <h2>讨论</h2>
+    <h3>CUDA 在 3 GB 的 Pascal 卡上确实能跑</h3>
+    <p>这张卡是 compute capability 6.1。上游的 <code>ggml-cuda.dll</code> 是 12.9 预编译版，包含 PTX 回退，所以没有出现「no kernel image」错误；4 s 分块下本进程占用约 800 MB 显存，3 GB 完全够用。速度是 0.51–0.57 RTF，比 CPU 的同一引擎快 12 倍左右。</p>
+
+    <h3>CPU 上 demucs 仍然最快</h3>
+    <p>同一段 60 秒，demucs 单线程 296 s，双线程 236 s；BS-RoFormer 最好的一档（Q4_0、2 s 分块）也要 386 s。也就是说在纯 CPU 的 Windows 机器上，把默认引擎换成 BS-RoFormer 会让「分离一首 5 分钟的歌」从约 25 分钟变成约 32 分钟。</p>
+    <p>另外要说明：表中 demucs 只有 CPU 行，因为 demucs.cpp 的推理后端只有 Eigen / OpenBLAS / MKL（全 CPU），没有 CUDA 或 Vulkan 版本，所有 CUDA 行都属于 BS-RoFormer。所以上面这些倍数差同时包含「引擎」和「后端」两个变量，不能读成模型能力的差距。</p>
+
+    <h3>GPU 上 demucs 其实最快，但快的是 torch 版</h3>
+    <p>用 PyTorch 版 demucs 跑同一段 60 秒：<b>7.8 s</b>（RTF 0.13×，约 7.6 倍实时），峰值内存 1415 MB、显存约 834 MB（总量 1184 MB）。它比 BS-RoFormer 的 30.9 s 还快约 4 倍，比自己的 CPU 版快 38 倍——所以前面「demucs 慢」完全是后端差异，不是模型差异。</p>
+    <p>但这条路不能交付：torch 2.4.1+cu121 的 <code>site-packages</code> 装完 <b>4.35 GB</b>（<code>torch_cuda.dll</code> 单个 884 MB，cuDNN 三个 DLL 合计约 1 GB），是整个安装包的 55 倍。再加上 Python 运行时和模型仓库解析的不确定性，和「装完即用」正好相反。结论不变：默认 CPU 引擎 demucs，GPU 只做实验分支。</p>
+
+    <h3>Q4_0 在 CPU 上没有比 Q8_0 更快</h3>
+    <p>Q4_0（433.5 s / 4 s 分块）反而比 Q8_0（389.5 s）慢约 10%。这是 ggml 在 x86 上的量化反量化开销：Q8_0 用 <code>AVX2</code> 的整数点积路径，Q4_0 需要额外的解包。macOS 的 Accelerate 后端也是同样的方向。所以「更小的量化 = 更快」在 CPU 上不成立，只在显存/带宽受限的 GPU 上才明显。</p>
+
+    <h3>2 s 分块比 4 s 快</h3>
+    <p>CPU 上 2 s 分块（386.5 s）比 4 s（433.5 s）快 11%，显存也从 812 MB 降到 485 MB。macOS 上的结论是 4 s 最优（89 s vs 131 s），与这里相反——x86 的计算缓冲和缓存层级不同，分块调优必须在目标平台上实测，不能照搬。</p>
+
+    <h3>两个引擎在这段素材上几乎完全一致</h3>
+    <p>人声轨互相关 0.9995，均方误差 0.003。原因见「方法」：这是纯旁白，没有伴奏可分离。它反过来说明两件事：两种模型的推理结果在「没什么可分离」时都不会乱动原信号；以及<b>本文的数字不能当作音质对比</b>。</p>
+  </section>
+
+  <section class="block">
+    <h2>体积账：为什么 GPU 版不随包发布</h2>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>文件</th><th class="num">体积</th><th>说明</th></tr>
+      <tr><td><code>ggml-cuda.dll</code></td><td class="num">144.5 MB</td><td>CUDART + 全部 kernel 的 fatbin</td></tr>
+      <tr><td><code>cublasLt64_12.dll</code></td><td class="num">637.7 MB</td><td>cuBLAS 12.9 的 kernel 库</td></tr>
+      <tr><td><code>cublas64_12.dll</code></td><td class="num">97.8 MB</td><td>cuBLAS API 层</td></tr>
+      <tr><td><code>cudart64_12.dll</code></td><td class="num">0.6 MB</td><td>CUDA 运行时</td></tr>
+      <tr><td>合计新增</td><td class="num">881 MB</td><td>当前安装包 78.8 MB、预算 100 MB</td></tr>
+    </table></div>
+    <p>这不是「压缩一下」能解决的问题：cuBLAS 的 kernel 库本身就比整个应用大 8 倍。可行的路线只有两条——把 CUDA 版做成独立下载的附加包，或者只在检测到合适 GPU 时按需拉取。两条都会破坏「装完即用」的体验，所以当前版本保持 CPU 引擎。</p>
+    <p>如果换成 PyTorch 路线，账更难算：torch 2.4.1+cu121 装完 4.35 GB，其中 <code>torch_cuda.dll</code> 884 MB、cuDNN 三件套约 1 GB，比上面的 881 MB 再翻五倍。</p>
+
+    <h3>复现</h3>
+    <div class="table-scroll"><pre><code># 1) 统一输入：44.1 kHz / 立体声 / PCM16
+ffmpeg -i &lt;source&gt; -t 60 -ac 2 -ar 44100 -c:a pcm_s16le in60s.wav
+
+# 2) demucs（安装包内的二进制，单线程 / 双线程）
+demucs-cli.exe    ggml-model-htdemucs-4s-f16.bin in60s.wav out\
+demucs-cli-mt.exe ggml-model-htdemucs-4s-f16.bin in60s.wav out\ 2
+
+# 3) BS-RoFormer（CPU 用安装包内的二进制）
+bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 176400
+bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 88200
+
+# 4) CUDA 版：同一份二进制换带 ggml-cuda.dll 的目录，并把
+#    cudart64_12.dll / cublas64_12.dll / cublasLt64_12.dll 放在 exe 旁边
+bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 176400</code></pre></div>
+  </section>
+
+  <footer class="site">
+    <div class="links">
+      <a href="../../../">首页</a>
+      <a href="../../../zh/pricing.html">价格</a>
+      <a href="../../../privacy.html">Privacy</a>
+      <a href="../../../terms.html">Terms</a>
+      <a href="../../../refund.html">Refunds</a>
+      <a href="../../../aup.html">Acceptable use</a>
+      <a href="../../../help/">使用指南</a>
+      <a href="../../">技术调研</a>
+    </div>
+    <p>© 2026 Dublane SX · Dublane · <a href="mailto:xmediaframework@163.com">xmediaframework@163.com</a></p>
+    <p>Dublane is an independent product and is not affiliated with Apple, Google, Meta or OpenAI. Apple, Mac and Mac App Store are trademarks of Apple Inc.</p>
+  </footer>
+</main>
+</body>
+</html>
