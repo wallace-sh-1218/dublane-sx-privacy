@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vocal separation on Windows: Demucs vs BS-RoFormer · Dublane</title>
-<meta name="description" content="Two vocal-separation engines measured on Windows x64 with the same 60 s 44.1 kHz clip: demucs.cpp at 1/2 threads and BS-RoFormer Q4/Q8 on CPU and CUDA, plus a PyTorch demucs GPU reference (7.8 s, but a 4.35 GB runtime) — wall clock, RTF, memory, VRAM, and why the GPU build cannot ship.">
+<meta name="description" content="Two vocal-separation engines measured on Windows x64 with the same 60 s 44.1 kHz clip: demucs.cpp at 1/2 threads and BS-RoFormer Q4/Q8 on CPU and CUDA, plus a PyTorch demucs GPU reference (7.8 s, but a 4.35 GB runtime) — wall clock, RTF, memory, VRAM, and why the CUDA runtime ships as a signed 661 MiB on-demand component rather than inside the installer.">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://dublane.pages.dev/reports/en/build/vocal-sep-windows/">
 <link rel="icon" href="../../../../assets/brand/icon.png">
@@ -32,8 +32,8 @@
 
   <section class="hero report-hero">
     <h1>Vocal separation on Windows: Demucs vs BS-RoFormer</h1>
-    <p class="lede">Nine configurations on the same 60 s, 44.1 kHz stereo clip: demucs.cpp at one and two threads, and BS-RoFormer Q4_0 / Q8_0 on CPU and CUDA at two chunk sizes. On the CPU demucs is still the fastest engine; on CUDA BS-RoFormer runs about 1.8× faster than realtime — but its runtime libraries are eight times the entire installer budget. One reference point: PyTorch demucs needs only 7.8 s on the same GPU, but its torch runtime is 4.35 GB.</p>
-    <ul class="tags"><li class="tag tag--accent">demucs.cpp 4s-f16</li><li class="tag">BS-RoFormer Q4_0 / Q8_0</li><li class="tag">CUDA 12.9 · GTX 1060 3GB</li><li class="tag">Windows x64</li><li class="tag">RTF 0.13×–7.23×</li><li class="tag">PyTorch GPU reference 7.8 s</li></ul>
+    <p class="lede">Nine configurations on the same 60 s, 44.1 kHz stereo clip: demucs.cpp at one and two threads, and BS-RoFormer Q4_0 / Q8_0 on CPU and CUDA at two chunk sizes. On the CPU demucs is still the fastest engine; on CUDA BS-RoFormer runs about 1.8× faster than realtime — but its 881 MB of runtime libraries cannot fit a 78.8 MB installer, so it ended up as an optional 661 MiB on-demand component. One reference point: PyTorch demucs needs only 7.8 s on the same GPU, but its torch runtime is 4.35 GB.</p>
+    <ul class="tags"><li class="tag tag--accent">demucs.cpp 4s-f16</li><li class="tag">BS-RoFormer Q4_0 / Q8_0</li><li class="tag">CUDA 12.9 · GTX 1060 3GB</li><li class="tag">Windows x64</li><li class="tag">RTF 0.13×–7.23×</li><li class="tag">Optional CUDA pack, 661 MiB</li><li class="tag">PyTorch GPU reference 7.8 s</li></ul>
   </section>
 
   <section class="block">
@@ -51,12 +51,12 @@
       <tr><td>BS-RoFormer Q8_0 · CUDA · 2 s chunk</td><td class="num">33.9 s</td><td class="num">0.57×</td><td class="num">8.73×</td></tr>
       <tr><td>demucs · PyTorch · CUDA (reference ceiling)</td><td class="num">7.8 s</td><td class="num">0.13×</td><td class="num">37.8×</td></tr>
     </table></div>
-    <p class="hint">RTF = wall clock ÷ audio length; lower is faster. 0.51× is roughly 2× realtime. The last row is the PyTorch build on the GPU: a reference ceiling that is not part of the installer, see Discussion.</p>
+    <p class="hint">RTF = wall clock ÷ audio length; lower is faster. 0.51× is roughly 2× realtime. The last row is the PyTorch build on the GPU: a reference ceiling that is not part of the installer, see Discussion. CUDA rows vary between runs: Q8_0 · 2 s was repeated four times and landed between 30.3 s and 33.9 s.</p>
     <p>Three product decisions follow:</p>
     <ol>
       <li>demucs stays the default: on Windows it is still the fastest CPU engine (296 s vs 386–434 s) and the smallest.</li>
       <li>BS-RoFormer stays an optional engine that the user supplies weights for — never bundled, never downloaded (the checkpoints are CC BY-NC 4.0).</li>
-      <li>The CUDA build remains an experiment: <code>cublasLt64_12.dll</code> alone is 638 MB, which has nothing to do with a 100 MB installer budget.</li>
+      <li>The CUDA runtime becomes a separate download: <code>cublasLt64_12.dll</code> alone is 638 MB, so it has nothing to do with a 100 MB installer budget; zipped it is 661 MiB, 925 MB unpacked, fetched only when the user asks, and the CPU build keeps working when it is absent.</li>
     </ol>
   </section>
 
@@ -94,7 +94,7 @@
       <tr><th>Engine</th><th>Source</th><th class="num">Size</th></tr>
       <tr><td>demucs-cli / -mt</td><td>shipped <code>runtimes\demucs</code>, demucs.cpp + Eigen + OpenMP</td><td class="num">2.8 MB each</td></tr>
       <tr><td>BS-RoFormer CPU</td><td>shipped <code>runtimes\bsroformer</code> (CPU backend only)</td><td class="num">1.6 MB</td></tr>
-      <tr><td>BS-RoFormer CUDA</td><td>upstream <code>BSRoformer-windows-cuda-12.9.1</code> + CUDA 12.9 runtime</td><td class="num">881 MB</td></tr>
+      <tr><td>BS-RoFormer CUDA</td><td>upstream <code>BSRoformer-windows-cuda-12.9.1</code> + CUDA 12.9 runtime (separate download, 661 MiB zip)</td><td class="num">881 MB</td></tr>
     </table></div>
 
     <h3>Models</h3>
@@ -186,20 +186,24 @@
 
     <h3>On a GPU demucs is actually fastest — through torch</h3>
     <p>The PyTorch build does the same 60 s in <b>7.8 s</b> (RTF 0.13×, about 7.6× realtime), with peak memory 1415 MB and about 834 MB of VRAM (1184 MB total). That is roughly 4× faster than BS-RoFormer’s 30.9 s and 38× faster than its own CPU build — so the earlier “demucs is slower” is entirely a backend difference, not a model difference.</p>
-    <p>But it cannot ship: torch 2.4.1+cu121 installs <b>4.35 GB</b> of <code>site-packages</code> (<code>torch_cuda.dll</code> alone is 884 MB, the three cuDNN DLLs about 1 GB), 55× the whole installer. Add the Python runtime and the model-repo lookup, and “install and it works” is gone. The decision stands: demucs stays the CPU default, the GPU build stays an experiment.</p>
+    <p>But it cannot ship: torch 2.4.1+cu121 installs <b>4.35 GB</b> of <code>site-packages</code> (<code>torch_cuda.dll</code> alone is 884 MB, the three cuDNN DLLs about 1 GB), 55× the whole installer. Add the Python runtime and the model-repo lookup, and “install and it works” is gone. The decision stands: demucs stays the CPU default, and the CUDA build ships only as the optional component above, never inside the installer.</p>
 
     <h3>Q4_0 is not faster than Q8_0 on the CPU</h3>
-    <p>Q4_0 (433.5 s at a 4 s chunk) is about 10% slower than Q8_0 (389.5 s). That is ggml's dequantisation overhead on x86: Q8_0 uses the AVX2 integer dot path, Q4_0 needs an extra unpack. macOS with Accelerate points the same way. “Smaller quantisation = faster” does not hold on a CPU; it only pays off on a memory/bandwidth-bound GPU.</p>
+    <p>Q4_0 (433.5 s at a 4 s chunk) is about 10% slower than Q8_0 (389.5 s). That is ggml's dequantisation overhead on x86: Q8_0 uses the AVX2 integer dot path, Q4_0 needs an extra unpack. macOS with Accelerate points the same way. “Smaller quantisation = faster” does not hold on a CPU.</p>
 
-    <h3>A 2 s chunk beats 4 s</h3>
-    <p>On the CPU, 2 s chunks (386.5 s) are 11% faster than 4 s (433.5 s), and VRAM drops from 812 MB to 485 MB. On macOS the opposite held (4 s was optimal: 89 s vs 131 s) — x86 has a different compute buffer and cache hierarchy, so chunk tuning has to be measured on the target platform rather than copied.</p>
+    <h3>On the GPU Q4_0 and Q8_0 run at the same speed; Q8_0 wins on quality</h3>
+    <p>With 2 s CUDA chunks Q4_0 takes 30.9 s and Q8_0 33.9 s, about 10% apart; at 4 s they are 34.0 s and 34.2 s, effectively equal. Both stay inside 3 GB of VRAM (485–573 MiB for the process). Speed is no longer the tie-breaker, so quality decides: on a vocals-plus-full-accompaniment clip, Q4_0 leaves about 24 dB more vocal residue in the accompaniment stem than Q8_0.</p>
+    <p>The app therefore switches the default BS-RoFormer tier to Q8_0 once the GPU is ready, while keeping any tier the user picked by hand — someone who chose Q4_0 is never silently moved.</p>
+
+    <h3>CUDA always uses a 2 s chunk</h3>
+    <p>On CUDA 2 s really is faster: Q4_0 30.9 s vs 34.0 s (9%), Q8_0 33.9 s vs 34.2 s (flat), and the process VRAM drops from about 800 MiB to 485–573 MiB. The app therefore fixes the CUDA chunk at 2 s; on the CPU 2 s is faster too (Q4_0 386.5 s vs 433.5 s, 11%). On macOS the opposite held (4 s was optimal, 89 s vs 131 s) — chunk tuning has to be measured on the target platform, not copied.</p>
 
     <h3>Both engines agree almost exactly on this clip</h3>
     <p>The vocals stems correlate at 0.9995 with a mean absolute difference of 0.003. The reason is under Method: the clip is pure narration, so there is nothing to separate. It does show that neither model distorts the signal when there is nothing to take out — and that <b>these numbers must not be read as a quality comparison</b>.</p>
   </section>
 
   <section class="block">
-    <h2>The size bill: why the GPU build does not ship</h2>
+    <h2>The size bill: why the CUDA build ships separately</h2>
     <div class="table-scroll"><table class="report-table">
       <tr><th>File</th><th class="num">Size</th><th>Why it is needed</th></tr>
       <tr><td><code>ggml-cuda.dll</code></td><td class="num">144.5 MB</td><td>CUDART plus every kernel fatbin</td></tr>
@@ -208,8 +212,27 @@
       <tr><td><code>cudart64_12.dll</code></td><td class="num">0.6 MB</td><td>CUDA runtime</td></tr>
       <tr><td>Total added</td><td class="num">881 MB</td><td>current installer 78.8 MB, budget 100 MB</td></tr>
     </table></div>
-    <p>This is not something compression can fix: the cuBLAS kernel library alone is eight times the whole app. The only viable routes are a separate downloadable CUDA pack, or fetching it on demand when a suitable GPU is present — both break “install and it works”, so the shipped engine stays on the CPU.</p>
+    <p>This is not something compression can fix: the cuBLAS kernel library alone is eight times the whole app. The only viable routes are a separate downloadable CUDA pack, or fetching it on demand when a suitable GPU is present. The shipped design combines both: nothing is fetched until the user asks, the installer stays at 78.8 MB, and the CPU build works exactly as before when the component is absent.</p>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>Artifact</th><th class="num">Size</th><th>Notes</th></tr>
+      <tr><td><code>bsroformer-cuda-&lt;v&gt;.zip</code></td><td class="num">661 MiB</td><td>925 MB unpacked, flat layout (DLLs next to the exe)</td></tr>
+      <tr><td><code>bsroformer-cuda.txt</code></td><td class="num">171 B</td><td>version / file / bytes / sha256</td></tr>
+      <tr><td><code>bsroformer-cuda.sig</code></td><td class="num">90 B</td><td>Ed25519 signature over the raw <code>.txt</code> bytes</td></tr>
+    </table></div>
     <p>A PyTorch route makes the bill worse: torch 2.4.1+cu121 installs 4.35 GB, including an 884 MB <code>torch_cuda.dll</code> and about 1 GB of cuDNN — five times the 881 MB above.</p>
+  </section>
+
+  <section class="block">
+    <h2>Getting the CUDA build</h2>
+    <p>Exactly one thing in the app talks to the network: the moment you press “Download and install”. Open System Check → Vocal separation (BS-RoFormer) → GPU acceleration; before the component is present the section lists its size and offers two entries:</p>
+    <ul>
+      <li><b>Download and install</b>: pulls from the primary mirror, falls through to the next mirror on failure, resumes partial downloads, verifies the signature and every file's sha256, then switches the version directory atomically.</li>
+      <li><b>Install from zip</b>: import the same zip yourself, for offline machines or networks where every mirror is blocked.</li>
+    </ul>
+    <p>The index is signed, so “one file swapped on a mirror” is caught: the app verifies <code>.sig</code> over the raw <code>.txt</code> bytes with the embedded public key, and only then reads the version, file name and sha256; any mismatch installs nothing. A failed unpack leaves the previous version directory in place — the switch happens only after every check passes.</p>
+    <h3>When CUDA is actually used</h3>
+    <p>Having the component is not the same as using CUDA. On startup the app probes once: driver ≥ 525.60, compute capability ≥ 5, at least 640 MiB of free VRAM. Only if all three hold does it pick CUDA; otherwise it runs the CPU build and says which check failed in the same section. If a CUDA run fails at runtime (<code>cuda error</code>, <code>no kernel image</code>, out of memory), it retries once on the CPU and keeps the reason in the section.</p>
+    <p>There are three backend choices: auto / CPU only / force CUDA. Auto is the default; even “force CUDA” falls back to the CPU when the probe fails, so a separation never fails outright. With the GPU ready and no tier picked by hand, the model tier defaults to Q8_0.</p>
 
     <h3>Reproducing</h3>
     <div class="table-scroll"><pre><code># 1) One canonical input: 44.1 kHz / stereo / PCM16
@@ -223,9 +246,10 @@ demucs-cli-mt.exe ggml-model-htdemucs-4s-f16.bin in60s.wav out\ 2
 bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 176400
 bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 88200
 
-# 4) CUDA: same binary, but the folder also contains ggml-cuda.dll and
-#    cudart64_12.dll / cublas64_12.dll / cublasLt64_12.dll next to the exe
-bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 176400</code></pre></div>
+# 4) CUDA: unpack bsroformer-cuda-&lt;v&gt;.zip into an empty folder (this is exactly
+#    the pack the app installs, flat layout), then run the same exe; 88200 is the
+#    2 s chunk the app fixes for CUDA
+bs_roformer-cli.exe becruily_deux-Q8_0.gguf in60s.wav out\stems.wav --chunk-size 88200</code></pre></div>
   </section>
 
   <footer class="site">

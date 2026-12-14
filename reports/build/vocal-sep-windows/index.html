@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>人声分离实测：Demucs 与 BS-RoFormer（Windows）· Dublane</title>
-<meta name="description" content="Windows x64 上两种人声分离引擎的速度实测：同一段 60 s 44.1 kHz 立体声，demucs.cpp 的单/双线程与 BS-RoFormer 的 Q4/Q8、CPU/CUDA 共 9 组配置的墙钟、RTF、内存与显存；另附 PyTorch 版 demucs 的 GPU 参考（7.8 s，但运行库 4.35 GB），以及为什么 GPU 版进不了安装包。">
+<meta name="description" content="Windows x64 上两种人声分离引擎的速度实测：同一段 60 s 44.1 kHz 立体声，demucs.cpp 的单/双线程与 BS-RoFormer 的 Q4/Q8、CPU/CUDA 共 9 组配置的墙钟、RTF、内存与显存；另附 PyTorch 版 demucs 的 GPU 参考（7.8 s，但运行库 4.35 GB），以及为什么 CUDA 运行库被做成 661 MiB 的按需下载组件，而不是进安装包。">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://dublane.pages.dev/reports/build/vocal-sep-windows/">
 <link rel="icon" href="../../../assets/brand/icon.png">
@@ -32,8 +32,8 @@
 
   <section class="hero report-hero">
     <h1>人声分离实测：Demucs 与 BS-RoFormer</h1>
-    <p class="lede">同一段 60 秒 44.1 kHz 立体声，跑 9 组配置：demucs.cpp 的单/双线程，BS-RoFormer 的 Q4_0 / Q8_0 在 CPU 与 CUDA 上各两档分块。结论是 CPU 上 demucs 仍然最快，而 CUDA 上的 BS-RoFormer 比实时快约 1.8 倍——但它的运行库体积比整个安装包预算还大 8 倍。另有一个参考点：PyTorch 版 demucs 在 GPU 上只要 7.8 s，可它的 torch 运行库有 4.35 GB。</p>
-    <ul class="tags"><li class="tag tag--accent">demucs.cpp 4s-f16</li><li class="tag">BS-RoFormer Q4_0 / Q8_0</li><li class="tag">CUDA 12.9 · GTX 1060 3GB</li><li class="tag">Windows x64</li><li class="tag">RTF 0.13×–7.23×</li><li class="tag">PyTorch GPU 参考 7.8 s</li></ul>
+    <p class="lede">同一段 60 秒 44.1 kHz 立体声，跑 9 组配置：demucs.cpp 的单/双线程，BS-RoFormer 的 Q4_0 / Q8_0 在 CPU 与 CUDA 上各两档分块。结论是 CPU 上 demucs 仍然最快，而 CUDA 上的 BS-RoFormer 比实时快约 1.8 倍——但它的运行库有 881 MB，塞不进 78.8 MB 的安装包，所以最终做成了一个 661 MiB、按需下载的可选组件。另一个参考点：PyTorch 版 demucs 在 GPU 上只要 7.8 s，可它的 torch 运行库有 4.35 GB。</p>
+    <ul class="tags"><li class="tag tag--accent">demucs.cpp 4s-f16</li><li class="tag">BS-RoFormer Q4_0 / Q8_0</li><li class="tag">CUDA 12.9 · GTX 1060 3GB</li><li class="tag">Windows x64</li><li class="tag">RTF 0.13×–7.23×</li><li class="tag">可选 CUDA 组件 661 MiB</li><li class="tag">PyTorch GPU 参考 7.8 s</li></ul>
   </section>
 
   <section class="block">
@@ -51,12 +51,12 @@
       <tr><td>BS-RoFormer Q8_0 · CUDA · 2 s 分块</td><td class="num">33.9 s</td><td class="num">0.57×</td><td class="num">8.73×</td></tr>
       <tr><td>demucs · PyTorch · CUDA（参考上限）</td><td class="num">7.8 s</td><td class="num">0.13×</td><td class="num">37.8×</td></tr>
     </table></div>
-    <p class="hint">RTF = 墙钟 ÷ 音频时长，越小越快；0.51× 约等于 2 倍实时。最后一行是 PyTorch 版 demucs 的 GPU 参考值，不在安装包里，原因见「讨论」。</p>
+    <p class="hint">RTF = 墙钟 ÷ 音频时长，越小越快；0.51× 约等于 2 倍实时。最后一行是 PyTorch 版 demucs 的 GPU 参考值，不在安装包里，原因见「讨论」。CUDA 行有跑次波动：Q8_0 · 2 s 重复测了 4 次，落在 30.3–33.9 s。</p>
     <p>产品层面的三个决定：</p>
     <ol>
       <li>默认引擎继续是 demucs：Windows 上它仍是 CPU 里最快的（296 s vs 386–434 s），而且体积最小。</li>
       <li>BS-RoFormer 保持「用户自带权重」的可选引擎，不下载、不捆绑（权重是 CC BY-NC 4.0）。</li>
-      <li>CUDA 版只作为实验分支存在：<code>cublasLt64_12.dll</code> 单个文件 638 MB，和 100 MB 安装包预算没有交集。</li>
+      <li>CUDA 运行库做成独立下载的组件：<code>cublasLt64_12.dll</code> 单个文件 638 MB，装进 100 MB 的安装包没有可能；打包后 661 MiB、解压 925 MB，由用户按需下载，未安装时 CPU 版照常工作。</li>
     </ol>
   </section>
 
@@ -94,7 +94,7 @@
       <tr><th>引擎</th><th>来源</th><th class="num">体积</th></tr>
       <tr><td>demucs-cli / -mt</td><td>安装包内 <code>runtimes\demucs</code>，demucs.cpp + Eigen + OpenMP</td><td class="num">2.8 MB 各</td></tr>
       <tr><td>BS-RoFormer CPU</td><td>安装包内 <code>runtimes\bsroformer</code>（只有 CPU 后端）</td><td class="num">1.6 MB</td></tr>
-      <tr><td>BS-RoFormer CUDA</td><td>上游 <code>BSRoformer-windows-cuda-12.9.1</code> + CUDA 12.9 运行库</td><td class="num">881 MB</td></tr>
+      <tr><td>BS-RoFormer CUDA</td><td>上游 <code>BSRoformer-windows-cuda-12.9.1</code> + CUDA 12.9 运行库（单独下载，661 MiB zip）</td><td class="num">881 MB</td></tr>
     </table></div>
 
     <h3>模型</h3>
@@ -186,20 +186,24 @@
 
     <h3>GPU 上 demucs 其实最快，但快的是 torch 版</h3>
     <p>用 PyTorch 版 demucs 跑同一段 60 秒：<b>7.8 s</b>（RTF 0.13×，约 7.6 倍实时），峰值内存 1415 MB、显存约 834 MB（总量 1184 MB）。它比 BS-RoFormer 的 30.9 s 还快约 4 倍，比自己的 CPU 版快 38 倍——所以前面「demucs 慢」完全是后端差异，不是模型差异。</p>
-    <p>但这条路不能交付：torch 2.4.1+cu121 的 <code>site-packages</code> 装完 <b>4.35 GB</b>（<code>torch_cuda.dll</code> 单个 884 MB，cuDNN 三个 DLL 合计约 1 GB），是整个安装包的 55 倍。再加上 Python 运行时和模型仓库解析的不确定性，和「装完即用」正好相反。结论不变：默认 CPU 引擎 demucs，GPU 只做实验分支。</p>
+    <p>但这条路不能交付：torch 2.4.1+cu121 的 <code>site-packages</code> 装完 <b>4.35 GB</b>（<code>torch_cuda.dll</code> 单个 884 MB，cuDNN 三个 DLL 合计约 1 GB），是整个安装包的 55 倍。再加上 Python 运行时和模型仓库解析的不确定性，和「装完即用」正好相反。结论不变：默认 CPU 引擎 demucs，CUDA 只作为上面那个可选组件存在，不进入安装包。</p>
 
     <h3>Q4_0 在 CPU 上没有比 Q8_0 更快</h3>
-    <p>Q4_0（433.5 s / 4 s 分块）反而比 Q8_0（389.5 s）慢约 10%。这是 ggml 在 x86 上的量化反量化开销：Q8_0 用 <code>AVX2</code> 的整数点积路径，Q4_0 需要额外的解包。macOS 的 Accelerate 后端也是同样的方向。所以「更小的量化 = 更快」在 CPU 上不成立，只在显存/带宽受限的 GPU 上才明显。</p>
+    <p>Q4_0（433.5 s / 4 s 分块）反而比 Q8_0（389.5 s）慢约 10%。这是 ggml 在 x86 上的量化反量化开销：Q8_0 用 <code>AVX2</code> 的整数点积路径，Q4_0 需要额外的解包。macOS 的 Accelerate 后端也是同样的方向。所以「更小的量化 = 更快」在 CPU 上不成立。</p>
 
-    <h3>2 s 分块比 4 s 快</h3>
-    <p>CPU 上 2 s 分块（386.5 s）比 4 s（433.5 s）快 11%，显存也从 812 MB 降到 485 MB。macOS 上的结论是 4 s 最优（89 s vs 131 s），与这里相反——x86 的计算缓冲和缓存层级不同，分块调优必须在目标平台上实测，不能照搬。</p>
+    <h3>GPU 上 Q4_0 与 Q8_0 速度几乎一样，选 Q8_0 是为了音质</h3>
+    <p>CUDA 2 s 分块下 Q4_0 30.9 s、Q8_0 33.9 s，差约 10%；4 s 分块下 34.0 s 对 34.2 s，基本持平。两者本进程显存都在 3 GB 以内（485–573 MiB）。速度不再构成选择理由，剩下的就是音质：换成「人声 + 完整伴奏」的素材后，Q4_0 伴奏轨里的人声残渣比 Q8_0 高约 24 dB。</p>
+    <p>所以应用在 GPU 就绪时把 BS-RoFormer 的默认档位设为 Q8_0，同时保留用户手选的档位——自己选过 Q4_0 的人不会被悄悄改掉。</p>
+
+    <h3>CUDA 上固定 2 s 分块</h3>
+    <p>CUDA 上 2 s 确实比 4 s 快：Q4_0 30.9 s 对 34.0 s（快 9%），Q8_0 33.9 s 对 34.2 s（基本持平），本进程显存从约 800 MiB 降到 485–573 MiB。应用因此把 CUDA 分块固定为 2 s；CPU 上 2 s 同样更快（Q4_0 386.5 s 对 433.5 s，快 11%）。macOS 上的结论相反（4 s 最优，89 s 对 131 s），分块调优必须在目标平台上实测，不能照搬。</p>
 
     <h3>两个引擎在这段素材上几乎完全一致</h3>
     <p>人声轨互相关 0.9995，均方误差 0.003。原因见「方法」：这是纯旁白，没有伴奏可分离。它反过来说明两件事：两种模型的推理结果在「没什么可分离」时都不会乱动原信号；以及<b>本文的数字不能当作音质对比</b>。</p>
   </section>
 
   <section class="block">
-    <h2>体积账：为什么 GPU 版不随包发布</h2>
+    <h2>体积账：为什么 CUDA 版单独下载</h2>
     <div class="table-scroll"><table class="report-table">
       <tr><th>文件</th><th class="num">体积</th><th>说明</th></tr>
       <tr><td><code>ggml-cuda.dll</code></td><td class="num">144.5 MB</td><td>CUDART + 全部 kernel 的 fatbin</td></tr>
@@ -208,8 +212,27 @@
       <tr><td><code>cudart64_12.dll</code></td><td class="num">0.6 MB</td><td>CUDA 运行时</td></tr>
       <tr><td>合计新增</td><td class="num">881 MB</td><td>当前安装包 78.8 MB、预算 100 MB</td></tr>
     </table></div>
-    <p>这不是「压缩一下」能解决的问题：cuBLAS 的 kernel 库本身就比整个应用大 8 倍。可行的路线只有两条——把 CUDA 版做成独立下载的附加包，或者只在检测到合适 GPU 时按需拉取。两条都会破坏「装完即用」的体验，所以当前版本保持 CPU 引擎。</p>
+    <p>这不是「压缩一下」能解决的问题：cuBLAS 的 kernel 库本身就比整个应用大 8 倍。可行的路线只有两条——把 CUDA 版做成独立下载的附加包，或者只在检测到合适 GPU 时按需拉取。现在用的是两条的结合：组件只在用户点击下载时才拉取，安装包保持 78.8 MB，未安装时 CPU 版完全可用。</p>
+    <div class="table-scroll"><table class="report-table">
+      <tr><th>发布物</th><th class="num">体积</th><th>说明</th></tr>
+      <tr><td><code>bsroformer-cuda-&lt;v&gt;.zip</code></td><td class="num">661 MiB</td><td>解压 925 MB，扁平结构（DLL 与 exe 同级）</td></tr>
+      <tr><td><code>bsroformer-cuda.txt</code></td><td class="num">171 B</td><td>版本 / 文件名 / 字节数 / sha256</td></tr>
+      <tr><td><code>bsroformer-cuda.sig</code></td><td class="num">90 B</td><td>对整个 <code>.txt</code> 原始字节的 Ed25519 签名</td></tr>
+    </table></div>
     <p>如果换成 PyTorch 路线，账更难算：torch 2.4.1+cu121 装完 4.35 GB，其中 <code>torch_cuda.dll</code> 884 MB、cuDNN 三件套约 1 GB，比上面的 881 MB 再翻五倍。</p>
+  </section>
+
+  <section class="block">
+    <h2>怎么拿到 CUDA 版</h2>
+    <p>应用里只有一件事会联网：你点「下载并安装」。打开 系统检测 → 人声分离（BS-RoFormer）→ GPU 加速，未安装时区块会列出组件大小，并给两个入口：</p>
+    <ul>
+      <li><b>下载并安装</b>：从主源拉取，失败自动换下一个镜像；支持断点续传，下完先验签、再逐个文件校验 sha256，最后原子切换版本目录。</li>
+      <li><b>用 zip 安装</b>：自己把同一个 zip 下到本地后导入，适合离线机器或镜像都连不上的网络。</li>
+    </ul>
+    <p>清单是签名过的，所以「镜像被换了一个文件」也会被发现：应用先用内置公钥验证 <code>.sig</code> 对 <code>.txt</code> 原始字节的签名，验过之后才读取版本、文件名和 sha256；任何一步不符就什么都不装。解压失败时旧版本目录仍然可用——新版本只在全部校验通过后才切换。</p>
+    <h3>什么时候真的会跑 GPU</h3>
+    <p>装了组件不等于一定用 CUDA。应用启动后做一次预检：驱动版本 ≥ 525.60、compute capability ≥ 5、空闲显存 ≥ 640 MiB，全部满足才选 CUDA；否则直接用 CPU，并在区块里写明是哪一条没过。运行时如果 CUDA 报错（<code>cuda error</code>、<code>no kernel image</code>、显存不足等），会自动用 CPU 重跑一次，并把失败原因留在区块里。</p>
+    <p>后端有三档：自动 / 只用 CPU / 强制 CUDA。默认自动；即使选「强制 CUDA」，预检不过也会回退到 CPU，不会让一次分离直接失败。GPU 就绪且用户没有手选过档位时，默认模型档位切到 Q8_0。</p>
 
     <h3>复现</h3>
     <div class="table-scroll"><pre><code># 1) 统一输入：44.1 kHz / 立体声 / PCM16
@@ -223,9 +246,9 @@ demucs-cli-mt.exe ggml-model-htdemucs-4s-f16.bin in60s.wav out\ 2
 bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 176400
 bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 88200
 
-# 4) CUDA 版：同一份二进制换带 ggml-cuda.dll 的目录，并把
-#    cudart64_12.dll / cublas64_12.dll / cublasLt64_12.dll 放在 exe 旁边
-bs_roformer-cli.exe becruily_deux-Q4_0.gguf in60s.wav out\stems.wav --chunk-size 176400</code></pre></div>
+# 4) CUDA 版：把 bsroformer-cuda-&lt;v&gt;.zip 解到一个空目录（应用装的就是这个包，
+#    扁平结构），然后跑同一份 exe；88200 是应用在 CUDA 上固定使用的 2 s 分块
+bs_roformer-cli.exe becruily_deux-Q8_0.gguf in60s.wav out\stems.wav --chunk-size 88200</code></pre></div>
   </section>
 
   <footer class="site">
