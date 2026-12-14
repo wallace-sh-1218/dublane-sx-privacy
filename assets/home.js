@@ -74,3 +74,28 @@
 
   sync();
 })();
+
+/* Recommend the download for the visitor's OS: ring the matching button,
+   move it first and drop a short badge on it, and point the topbar button at
+   the same platform. Best-effort by user agent - unknown platforms leave the
+   buttons exactly as authored, so nothing is guessed for them. */
+(() => {
+  const ua = navigator.userAgent;
+  const win = /Windows NT/.test(ua);
+  const mac = /Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad|iPod/.test(ua);
+  const rec = win ? "windows" : mac ? "macos" : "";
+  if (!rec) return;
+  const pick = document.querySelector(`[data-dl="${rec}"]`);
+  if (pick) {
+    pick.classList.add("recommended");
+    const tag = document.createElement("span");
+    tag.className = "rec-tag";
+    tag.textContent = pick.dataset.recLabel || "Recommended";
+    pick.appendChild(tag);
+  }
+  const top = document.querySelector("[data-dl-top]");
+  if (top && pick) {
+    const href = pick.getAttribute("href");
+    if (href) top.setAttribute("href", href);
+  }
+})();

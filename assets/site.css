@@ -149,6 +149,22 @@ section[id] { scroll-margin-top: 84px; }
 
 .btn--lg { padding: 13px 26px; font-size: 1rem; border-radius: 12px; }
 .btn--sm { padding: 7px 14px; font-size: 0.88rem; border-radius: 9px; }
+
+/* UA-recommended download button (see the platform block in home.js): moves
+   first in the CTA row, gets a ring, and carries a short badge. */
+.cta-row .recommended { order: -1; outline: 3px solid var(--accent); outline-offset: 2px; }
+.rec-tag {
+  display: inline-block;
+  margin-left: 9px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.5;
+  background: rgba(255, 255, 255, 0.24);
+  vertical-align: middle;
+  white-space: nowrap;
+}
 .btn--disabled,
 .btn--disabled:hover {
   background: var(--code-bg);
